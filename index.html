@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AETHER WEARS — Contemporary Streetwear &amp; Sneaker Retail</title>
+  <meta name="description" content="AETHER WEARS — Contemporary fashion, architectural streetwear, and limited-edition sneakers." />
+  <link rel="icon" type="image/png" href="./public/brand/favicon.png" />
+  <link rel="apple-touch-icon" href="./public/brand/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Announcement Bar -->
+  <div class="announcement-bar" role="region" aria-label="Promotions">
+    <div class="announcement-track">
+      <span>AETHER WEARS — SEASON 04 ARCHIVE NOW LIVE</span>
+      <span class="dot" aria-hidden="true"></span>
+      <span>COMPLIMENTARY EXPRESS SHIPPING ON ORDERS OVER $250</span>
+      <span class="dot" aria-hidden="true"></span>
+      <span>USE CODE <strong>AETHER10</strong> FOR 10% OFF FIRST ORDER</span>
+      <span class="dot" aria-hidden="true"></span>
+      <span>AETHER WEARS — ENGINEERED FOR THE MODERN SILHOUETTE</span>
+    </div>
+  </div>
+
+  <!-- Header / Navigation -->
+  <header class="site-header" id="siteHeader">
+    <div class="header-inner container">
+      <div class="header-left">
+        <button class="icon-btn mobile-menu-btn" id="mobileMenuBtn" aria-label="Open menu" aria-expanded="false">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <line x1="3" y1="7" x2="21" y2="7"></line>
+            <line x1="3" y1="17" x2="21" y2="17"></line>
+          </svg>
+        </button>
+        <nav class="desktop-nav" aria-label="Primary Navigation">
+          <a href="#catalogue" data-nav-filter="all">Shop All</a>
+          <a href="#catalogue" data-nav-filter="sneakers">Sneakers</a>
+          <a href="#catalogue" data-nav-filter="outerwear">Outerwear</a>
+          <a href="#catalogue" data-nav-filter="essentials">Essentials</a>
+          <a href="#lookbook">Editorial</a>
+        </nav>
+      </div>
+
+      <!-- Brand Logo (Desktop: Primary Wordmark | Mobile: AW Monogram) -->
+      <a href="#" class="brand-link" aria-label="AETHER WEARS Home">
+        <img src="./public/brand/aether-wears-logo-light-web.png" alt="AETHER WEARS" class="brand-wordmark logo-light" />
+        <img src="./public/brand/aether-wears-logo-dark-web.png" alt="AETHER WEARS" class="brand-wordmark logo-dark" />
+        <img src="./public/brand/aw-monogram-light-web.png" alt="AETHER WEARS AW Monogram" class="brand-monogram logo-light" />
+        <img src="./public/brand/aw-monogram-dark-web.png" alt="AETHER WEARS AW Monogram" class="brand-monogram logo-dark" />
+      </a>
+
+      <div class="header-right">
+        <button class="icon-btn" id="searchToggleBtn" aria-label="Search catalogue">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="16.65" y1="16.65" x2="21" y2="21"></line>
+          </svg>
+        </button>
+        <button class="bag-trigger" id="bagTriggerBtn" aria-label="Open shopping bag">
+          <span class="bag-label">Bag</span>
+          <span class="bag-count" id="bagCount">0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Expandable Search Bar -->
+    <div class="search-drawer" id="searchDrawer" hidden>
+      <div class="container search-drawer-inner">
+        <input type="search" id="searchInput" placeholder="Search AETHER WEARS — sneakers, hoodies, outerwear..." aria-label="Search products" />
+        <button class="text-btn" id="searchClearBtn" type="button">Clear</button>
+        <button class="icon-btn" id="searchCloseBtn" aria-label="Close search" type="button">&times;</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Navigation Drawer -->
+  <div class="mobile-nav-overlay" id="mobileNavOverlay" hidden>
+    <div class="mobile-nav-panel">
+      <div class="mobile-nav-head">
+        <img src="./public/brand/aw-monogram-dark-web.png" alt="AETHER WEARS" class="mobile-drawer-monogram" />
+        <button class="icon-btn" id="mobileNavClose" aria-label="Close menu">&times;</button>
+      </div>
+      <nav class="mobile-nav-links" aria-label="Mobile Navigation">
+        <a href="#catalogue" data-mobile-filter="all">Shop All</a>
+        <a href="#catalogue" data-mobile-filter="sneakers">Sneakers</a>
+        <a href="#catalogue" data-mobile-filter="outerwear">Outerwear</a>
+        <a href="#catalogue" data-mobile-filter="essentials">Essentials</a>
+        <a href="#catalogue" data-mobile-filter="limited">Limited Drops</a>
+        <a href="#lookbook">Season 04 Editorial</a>
+        <a href="#brand-ethos">Brand Identity</a>
+      </nav>
+      <div class="mobile-nav-foot">
+        <p class="eyebrow">AETHER WEARS</p>
+        <p class="muted-sm">Contemporary Streetwear &amp; Sneaker Retail</p>
+      </div>
+    </div>
+  </div>
+
+  <main>
+    <!-- Hero Campaign -->
+    <section class="hero">
+      <div class="hero-media">
+        <img src="https://images.unsplash.com/photo-1552374196-1ab2a1c593e8?auto=format&fit=crop&w=2000&q=85" alt="AETHER WEARS Season 04 Streetwear Editorial" />
+        <div class="hero-scrim"></div>
+      </div>
+      <div class="hero-content container">
+        <div class="hero-meta">
+          <img src="./public/brand/aw-monogram-light-web.png" alt="AW" class="hero-monogram" />
+          <span class="hero-kicker">DROP 04 / AUTUMN–WINTER ARCHIVE</span>
+        </div>
+        <h1>ARCHITECTURAL STREETWEAR.<br />ENGINEERED SILHOUETTES.</h1>
+        <p class="hero-sub">
+          Heavyweight Japanese fleece, structured technical outerwear, and sculpted low-top footwear designed for modern movement.
+        </p>
+        <div class="hero-actions">
+          <a href="#catalogue" class="btn btn-light">Explore Collection</a>
+          <a href="#catalogue" class="btn btn-outline-light" data-nav-filter="sneakers">Shop Sneakers</a>
+        </div>
+      </div>
+      <div class="hero-scroll-cue" aria-hidden="true">
+        <span>SCROLL</span>
+        <div class="scroll-line"></div>
+      </div>
+    </section>
+
+    <!-- Featured Category Split -->
+    <section class="category-strip container">
+      <article class="category-tile" data-quick-filter="sneakers">
+        <img src="https://images.unsplash.com/photo-1600185365926-3a2ce3cdb9eb?auto=format&fit=crop&w=1200&q=85" alt="AETHER WEARS Footwear" loading="lazy" />
+        <div class="category-tile-overlay">
+          <span class="eyebrow-light">FOOTWEAR LAB</span>
+          <h2>Sculpted Sneakers</h2>
+          <span class="tile-cta">Shop Footwear &rarr;</span>
+        </div>
+      </article>
+      <article class="category-tile" data-quick-filter="outerwear">
+        <img src="https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=1200&q=85" alt="AETHER WEARS Outerwear" loading="lazy" />
+        <div class="category-tile-overlay">
+          <span class="eyebrow-light">MODULAR LAYERS</span>
+          <h2>Technical Outerwear</h2>
+          <span class="tile-cta">Shop Outerwear &rarr;</span>
+        </div>
+      </article>
+    </section>
+
+    <!-- Product Catalogue -->
+    <section class="catalogue-section container" id="catalogue">
+      <div class="catalogue-header">
+        <div>
+          <p class="eyebrow">AETHER WEARS — CATALOGUE</p>
+          <h2>Latest Releases</h2>
+        </div>
+        <div class="catalogue-controls">
+          <div class="filter-pills" role="tablist" aria-label="Product Categories">
+            <button class="filter-pill active" data-filter="all" role="tab" aria-selected="true">All</button>
+            <button class="filter-pill" data-filter="sneakers" role="tab" aria-selected="false">Sneakers</button>
+            <button class="filter-pill" data-filter="outerwear" role="tab" aria-selected="false">Outerwear</button>
+            <button class="filter-pill" data-filter="essentials" role="tab" aria-selected="false">Essentials</button>
+            <button class="filter-pill" data-filter="limited" role="tab" aria-selected="false">Limited Drops</button>
+          </div>
+          <label class="sort-wrap">
+            <span class="sr-only">Sort products</span>
+            <select id="sortSelect" aria-label="Sort products">
+              <option value="featured">Sort: Featured</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+              <option value="newest">Newest Arrivals</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <div class="product-grid" id="productGrid">
+        <!-- Populated by app.js -->
+      </div>
+
+      <div class="empty-state" id="emptyState" hidden>
+        <p>No pieces match your current search or filter.</p>
+        <button class="btn btn-dark" id="resetFiltersBtn" type="button">Reset Filters</button>
+      </div>
+    </section>
+
+    <!-- Editorial Lookbook Banner -->
+    <section class="editorial-section" id="lookbook">
+      <div class="editorial-grid container">
+        <div class="editorial-copy">
+          <img src="./public/brand/aw-monogram-light-web.png" alt="AW Monogram" class="editorial-monogram" />
+          <p class="eyebrow-light">SEASON 04 EDITORIAL</p>
+          <h2>BUILT IN CONTRAST.</h2>
+          <p>
+            Every garment in the AETHER WEARS archive balances architectural weight with fluid ease — pairing 520 GSM brushed cotton with precision-cut technical nylon and hand-lasted sneaker soles.
+          </p>
+          <div class="editorial-stats">
+            <div>
+              <strong>520 GSM</strong>
+              <span>Heavyweight Terry</span>
+            </div>
+            <div>
+              <strong>ITALIAN</strong>
+              <span>Nubuck &amp; Calfskin</span>
+            </div>
+            <div>
+              <strong>NUMBERED</strong>
+              <span>Limited Drop Runs</span>
+            </div>
+          </div>
+          <a href="#catalogue" class="btn btn-light" data-nav-filter="limited">Shop Limited Drops</a>
+        </div>
+        <div class="editorial-visuals">
+          <figure class="editorial-img-main">
+            <img src="https://images.unsplash.com/photo-1523398002811-999ca8dec234?auto=format&fit=crop&w=1000&q=85" alt="AETHER WEARS Editorial Portrait" loading="lazy" />
+          </figure>
+          <figure class="editorial-img-accent">
+            <img src="https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=800&q=85" alt="AETHER WEARS Sneaker Detail" loading="lazy" />
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Brand Identity & Packaging Showcase -->
+    <section class="identity-section container" id="brand-ethos">
+      <div class="identity-header">
+        <p class="eyebrow">BRAND SIGNATURE</p>
+        <h2>The AETHER WEARS Standard</h2>
+      </div>
+      <div class="identity-cards">
+        <div class="identity-card identity-card-light">
+          <span class="card-tag">PRIMARY WORDMARK</span>
+          <div class="identity-mark-wrap">
+            <img src="./public/brand/aether-wears-logo-dark-web.png" alt="AETHER WEARS Primary Logo" class="identity-wordmark" />
+          </div>
+          <p>Precision dual-weight typography featured across storefront architecture, footwear boxes, and garment care labels.</p>
+        </div>
+        <div class="identity-card identity-card-dark">
+          <span class="card-tag">SIGNATURE MONOGRAM</span>
+          <div class="identity-mark-wrap">
+            <img src="./public/brand/aw-monogram-light-web.png" alt="AW Brand Monogram" class="identity-monogram" />
+          </div>
+          <p>The unmistakable AW architectural emblem embossed on sneaker tongues, woven neck tags, hardware, and carry bags.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Newsletter / Private Access -->
+    <section class="newsletter-section">
+      <div class="container newsletter-inner">
+        <div>
+          <p class="eyebrow">PRIVATE DROP ACCESS</p>
+          <h2>Join the AETHER WEARS List</h2>
+          <p class="muted">Receive early access to numbered sneaker releases, seasonal lookbooks, and archive restocks.</p>
+        </div>
+        <form class="newsletter-form" id="newsletterForm">
+          <input type="email" id="newsletterEmail" placeholder="Enter your email address" required aria-label="Email address" />
+          <button type="submit" class="btn btn-dark">Request Access</button>
+        </form>
+        <p class="newsletter-status" id="newsletterStatus" aria-live="polite"></p>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div class="footer-brand">
+        <img src="./public/brand/aether-wears-logo-light-web.png" alt="AETHER WEARS" class="footer-logo" />
+        <p>
+          Contemporary fashion, premium streetwear, and sneaker culture unified under one architectural vision.
+        </p>
+      </div>
+      <div class="footer-col">
+        <h3>Shop</h3>
+        <a href="#catalogue" data-nav-filter="all">All Releases</a>
+        <a href="#catalogue" data-nav-filter="sneakers">Sneakers</a>
+        <a href="#catalogue" data-nav-filter="outerwear">Outerwear</a>
+        <a href="#catalogue" data-nav-filter="essentials">Essentials</a>
+        <a href="#catalogue" data-nav-filter="limited">Limited Drops</a>
+      </div>
+      <div class="footer-col">
+        <h3>Client Services</h3>
+        <a href="#newsletterForm">Shipping &amp; Returns</a>
+        <a href="#catalogue">Sizing Architecture</a>
+        <a href="#brand-ethos">Authenticity Guarantee</a>
+        <a href="#newsletterForm">Contact Studio</a>
+      </div>
+      <div class="footer-col">
+        <h3>House</h3>
+        <a href="#lookbook">Season 04 Editorial</a>
+        <a href="#brand-ethos">Brand Identity</a>
+        <a href="#newsletterForm">Private Access</a>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <div class="footer-bottom-left">
+        <img src="./public/brand/aw-monogram-light-web.png" alt="AW" class="footer-monogram" />
+        <span>&copy; 2026 AETHER WEARS. All rights reserved.</span>
+      </div>
+      <div class="footer-bottom-right">
+        <span>LAGOS / LONDON / TOKYO</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Product Quick-View Modal -->
+  <div class="modal-backdrop" id="productModal" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-card">
+      <button class="modal-close" id="modalCloseBtn" aria-label="Close product preview">&times;</button>
+      <div class="modal-media">
+        <img id="modalImage" src="" alt="" />
+        <span class="product-badge" id="modalBadge" hidden></span>
+      </div>
+      <div class="modal-body">
+        <p class="eyebrow" id="modalCategory"></p>
+        <h2 id="modalTitle"></h2>
+        <p class="modal-price" id="modalPrice"></p>
+        <p class="modal-desc" id="modalDesc"></p>
+        <div class="modal-spec" id="modalSpec"></div>
+
+        <div class="size-selector">
+          <div class="size-head">
+            <span>Select Size</span>
+            <span class="muted-sm" id="sizeGuideLabel">True to size</span>
+          </div>
+          <div class="size-grid" id="modalSizeGrid"></div>
+        </div>
+
+        <button class="btn btn-dark btn-full" id="modalAddBtn" type="button">Add to Bag</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shopping Bag Slide-Over Drawer -->
+  <div class="bag-backdrop" id="bagBackdrop" hidden>
+    <aside class="bag-drawer" role="dialog" aria-modal="true" aria-label="Shopping Bag">
+      <div class="bag-head">
+        <div class="bag-head-brand">
+          <img src="./public/brand/aw-monogram-dark-web.png" alt="AW" class="bag-monogram" />
+          <div>
+            <h2>Your Bag</h2>
+            <span class="muted-sm" id="bagItemSummary">0 items</span>
+          </div>
+        </div>
+        <button class="icon-btn" id="bagCloseBtn" aria-label="Close shopping bag">&times;</button>
+      </div>
+
+      <div class="shipping-meter">
+        <p id="shippingText">Add $250 more for complimentary express shipping.</p>
+        <div class="meter-track"><div class="meter-fill" id="shippingFill"></div></div>
+      </div>
+
+      <div class="bag-items" id="bagItems"></div>
+
+      <div class="bag-foot" id="bagFoot">
+        <div class="promo-row">
+          <input type="text" id="promoInput" placeholder="Promo code (e.g. AETHER10)" aria-label="Promo code" />
+          <button type="button" class="btn btn-outline-dark btn-sm" id="promoApplyBtn">Apply</button>
+        </div>
+        <p class="promo-msg" id="promoMsg"></p>
+        <div class="bag-totals">
+          <div class="total-row"><span>Subtotal</span><span id="bagSubtotal">$0</span></div>
+          <div class="total-row" id="discountRow" hidden><span>Discount (AETHER10)</span><span id="bagDiscount">-$0</span></div>
+          <div class="total-row"><span>Shipping</span><span id="bagShipping">Calculated</span></div>
+          <div class="total-row total-grand"><span>Total</span><span id="bagTotal">$0</span></div>
+        </div>
+        <button class="btn btn-dark btn-full" id="checkoutBtn" type="button">Proceed to Checkout</button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

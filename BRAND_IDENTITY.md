@@ -1,29 +1,30 @@
-# AETHER WEARS — Brand Identity & Asset Guide
+# AETHER WEARS — Approved Brand Identity & Asset System
 
-## Official Store Name
+## Official Brand Name
 **AETHER WEARS**  
-Use this exact name consistently across navigation, footer, product catalogue, metadata, packaging, and promotional sections. Never shorten, rename, or substitute.
+Creative Direction: **MODERN EDITORIAL STREETWEAR**
 
-## Canva Editable Source Designs (Redesigned v2 — Approved System)
+## Official Colour Palette
+- **NOIR:** `#181817` (Primary authority, dark sections, buttons, footer, typography)
+- **BONE:** `#EAE5DA` (Main editorial surface, hero, brand storytelling, filter architecture)
+- **OXIDE:** `#873F39` (Selective signature accent: badges, active chips, hover highlights)
+- **STONE:** `#A49D90` (Supporting borders, muted labels, secondary details)
+- **PURE WHITE:** `#FFFFFF` (Product cards, clean content surfaces, breathing room)
 
-| Asset | Canva Design ID | Edit Link | View Link | Pages |
-|---|---|---|---|---|
-| **Primary Logo (Dual-Weight Wordmark)** | `DAHeDIESIlI` | https://www.canva.com/d/O7h_MHFCpDeWK5Q | https://www.canva.com/d/Bq-m0infZDvhIAe | Page 1: Dark (for light surfaces)<br>Page 2: Light (for dark surfaces) |
-| **Brand Monogram (`AW` Dual-Weight Mark)** | `DAHeDK6qPLw` | https://www.canva.com/d/A5OnMYeIziKtyVD | https://www.canva.com/d/T-lQIrgAEK31HRf | Page 1: Dark (for light surfaces)<br>Page 2: Light (for dark surfaces) |
+## Approved Editable Canva Source Designs
 
-> **SVG Export Note:** Canva's automated export API supports lossless transparent PNG and PDF. To download vector `.svg` files directly from these editable Canva designs, open the edit links above and select **Share → Download → File type: SVG** (with **Transparent background** checked).
+| Asset | Canva Design ID | Edit Link | View Link |
+|---|---|---|---|
+| **Primary Wordmark (`AETHER WEARS` — Editorial Couture)** | `DAHeIGdQ3iw` | https://www.canva.com/d/RNL1YyFEx3rfSmT | https://www.canva.com/d/OszOQiovbLJz5UX |
+| **Brand Monogram (`AW` — Interlocking Architectural Monolith)** | `DAHeIBAlMyA` | https://www.canva.com/d/SLLScEnzIySpDQH | https://www.canva.com/d/yyK8areoxlDzwQf |
+| **Concept 3 Archive (`Industrial Atelier`)** | `DAHeIKhKrg0` | https://www.canva.com/d/RO1cNFS7u_NGRJJ | https://www.canva.com/d/9Y6xAJO6VfGXcPw |
 
-## Exported Assets (`public/brand/`)
+> **SVG Export Note:** Open any editable Canva link above and select **Share → Download → SVG** (with **Transparent background** checked) for vector `.svg` files.
 
-| File | Variation | Use Case |
-|---|---|---|
-| `aether-wears-logo-dark.png` / `-web.png` | Obsidian (`#0A0A0A`) on transparent | Light backgrounds, light header/footer, packaging, lookbooks |
-| `aether-wears-logo-light.png` / `-web.png` | Pure White (`#FFFFFF`) on transparent | Dark backgrounds, dark header/footer, hero overlays, sneaker box prints |
-| `aw-monogram-dark.png` / `-web.png` | Obsidian (`#0A0A0A`) on transparent | Light mobile nav, compact badges, shopping bag drawer, woven clothing tags |
-| `aw-monogram-light.png` / `-web.png` | Pure White (`#FFFFFF`) on transparent | Dark mobile nav, dark overlays, embossed packaging |
-| `favicon.png` | Crisp White `AW` on `#0A0A0A` square | Browser tab favicon & Apple touch icon |
+## Exported Web Assets (`public/brand/`)
+- `aether-wears-logo-dark-web.png` / `aether-wears-logo-light-web.png` (`1096×136`, lossless transparent PNG)
+- `aw-monogram-dark-web.png` / `aw-monogram-light-web.png` (`646×646`, lossless transparent PNG)
+- `favicon.png` (`128×128`, Bone interlocking `AW` on Noir `#181817`)
 
-## Website Integration Rules
-- **Primary Logo:** Desktop navigation bar and footer.
-- **AW Monogram:** Favicon, mobile navigation mark, shopping bag drawer header, and compact brand accents.
-- **Proportions & Clear Space:** Always preserve aspect ratio (`object-fit: contain`), maintain generous clear space around both marks, and never stretch, distort, or recreate the approved Canva artwork.
+## WhatsApp Checkout Configuration
+Update `STORE_CONFIG.whatsappNumber` and `STORE_CONFIG.currencySymbol` at the top of `app.js` to route **ORDER ON WHATSAPP** directly to your live WhatsApp Business line.

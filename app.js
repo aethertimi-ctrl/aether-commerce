@@ -652,6 +652,27 @@ document.querySelectorAll('[data-collection], [data-collection-link]').forEach((
   });
 });
 
+// Interactive 01–04 Hero Pillar Strip
+const pillarItems = document.querySelectorAll('.pillar-item');
+pillarItems.forEach((item) => {
+  item.addEventListener('mouseenter', () => {
+    pillarItems.forEach((p) => p.classList.toggle('active', p === item));
+  });
+  item.addEventListener('click', () => {
+    pillarItems.forEach((p) => p.classList.toggle('active', p === item));
+    const act = item.dataset.pillarAction;
+    if (act === 'contact') {
+      document.getElementById('contact').scrollIntoView({ behavior: 'smooth' });
+    } else if (act === 'clothing' || act === 'sneakers') {
+      resetAllFilters();
+      applyCategoryTab(act);
+      document.getElementById('shop').scrollIntoView({ behavior: 'smooth' });
+    } else if (act === 'new') {
+      applyCollectionEdit('new');
+    }
+  });
+});
+
 // Mobile Drawer
 mobileMenuBtn.addEventListener('click', () => {
   mobileDrawer.hidden = false;

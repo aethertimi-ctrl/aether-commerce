@@ -1,10 +1,9 @@
 /* ==========================================================================
-   AETHER WEARS — Storefront Discovery, Quick-View, Bag & Order Review Logic
+   AETHER WEARS — Flagship Storefront Logic, 1-Click Size Matrix & Order Review
    ========================================================================== */
 
 const STORE_CONFIG = {
   brandName: 'AETHER WEARS',
-  // Replace with live WhatsApp Business number (digits only with country code)
   whatsappNumber: '2348000000000',
   currencySymbol: '$',
   freeDeliveryThreshold: 250,
@@ -22,72 +21,79 @@ const SNEAKER_SIZES = ['EU 36', 'EU 37', 'EU 38', 'EU 39', 'EU 40', 'EU 41', 'EU
 const PRODUCTS = [
   {
     id: 'aw-low-01',
+    sku: 'AW—001',
     name: 'AW-01 Obsidian Low-Top',
     category: 'sneakers',
     subCategory: 'Low-top',
     edits: ['new', 'sneakers', 'limited', 'bestsellers'],
+    lookbook: true,
     price: 320,
-    badge: 'NEW',
+    badge: 'LOT 04',
     badgeType: 'oxide',
     availability: 'in-stock',
     colors: ['Noir / Bone', 'Triple Bone', 'Stone Grey'],
     allSizes: ['EU 38', 'EU 39', 'EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44', 'EU 45'],
     availableSizes: ['EU 39', 'EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44'],
-    specs: 'Italian matte calfskin · Custom Vibram-profile cupsole · Tonal AW heel stamp',
+    specs: 'ITALIAN MATTE CALFSKIN · BONE CUPSOLE · WAXED LACES',
     images: [
-      'https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=1000&q=85',
-      'https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?auto=format&fit=crop&w=1000&q=85',
-      'https://images.unsplash.com/photo-1600185365926-3a2ce3cdb9eb?auto=format&fit=crop&w=1000&q=85'
+      './public/brand/studio/aw01-obsidian.jpg',
+      './public/brand/studio/lookbook-01.jpg',
+      './public/brand/studio/runner-bone.jpg'
     ],
-    desc: 'Architectural low-top sneaker crafted with matte tonal paneling, sculpted cupsole, and subtle AW monogram heel detailing.',
+    desc: 'Architectural low-top crafted with matte obsidian calfskin, sculpted bone cupsole, and tonal waxed laces.',
     order: 1
   },
   {
     id: 'aw-hoodie-02',
+    sku: 'AW—002',
     name: 'Heavyweight Boxy Hoodie',
     category: 'clothing',
     subCategory: 'Hoodies',
     edits: ['new', 'essentials', 'bestsellers'],
+    lookbook: true,
     price: 185,
-    badge: 'BESTSELLER',
+    badge: '520 GSM',
     badgeType: 'noir',
     availability: 'in-stock',
-    colors: ['Noir', 'Bone', 'Oxide Wash'],
+    colors: ['Washed Noir', 'Bone', 'Oxide Wash'],
     allSizes: CLOTHING_SIZES,
     availableSizes: ['S', 'M', 'L', 'XL'],
-    specs: '520 GSM brushed organic fleece · Dropped-shoulder boxy fit · Double-lined hood',
+    specs: '520 GSM ORGANIC FLEECE · DROPPED SHOULDER · DOUBLE HOOD',
     images: [
-      'https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1578768079052-aa76e52ff62e?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=900&q=85'
+      './public/brand/studio/hoodie-noir.jpg',
+      './public/brand/aether-hero-campaign.jpg',
+      './public/brand/studio/lookbook-01.jpg'
     ],
-    desc: '520 GSM brushed organic fleece hoodie cut in a structured dropped-shoulder silhouette with double-lined hood.',
+    desc: 'Structured 520 GSM brushed organic fleece hoodie cut in a cropped boxy silhouette with double-lined hood.',
     order: 2
   },
   {
     id: 'aw-runner-03',
+    sku: 'AW—003',
     name: 'Aether Bone Runner',
     category: 'sneakers',
     subCategory: 'Running',
     edits: ['new', 'sneakers', 'limited'],
+    lookbook: true,
     price: 295,
-    badge: 'LIMITED STOCK',
+    badge: 'LIMITED',
     badgeType: 'oxide',
     availability: 'limited',
-    colors: ['Bone / Stone', 'Noir Carbon'],
+    colors: ['Bone / Stone / Oxide', 'Noir Carbon'],
     allSizes: ['EU 37', 'EU 38', 'EU 39', 'EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44'],
     availableSizes: ['EU 40', 'EU 41', 'EU 43'],
-    specs: 'Ballistic mesh upper · Brushed suede overlays · Dual-density cushioned midsole',
+    specs: 'BALLISTIC MESH · STONE SUEDE · OXIDE HEEL TAB',
     images: [
-      'https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=900&q=85'
+      './public/brand/studio/runner-bone.jpg',
+      './public/brand/studio/aw01-obsidian.jpg',
+      './public/brand/studio/lookbook-01.jpg'
     ],
-    desc: 'Lightweight technical runner pairing breathable mesh, brushed suede overlays, and dual-density street cushioning.',
+    desc: 'Contemporary technical runner pairing warm bone mesh, stone suede overlays, and a signature oxide heel tab.',
     order: 3
   },
   {
     id: 'aw-jacket-04',
+    sku: 'AW—004',
     name: 'Cropped Technical Bomber Jacket',
     category: 'clothing',
     subCategory: 'Jackets',
@@ -99,61 +105,64 @@ const PRODUCTS = [
     colors: ['Noir', 'Stone'],
     allSizes: CLOTHING_SIZES,
     availableSizes: ['S', 'M', 'L', 'XL', 'XXL'],
-    specs: 'Water-repellent Japanese nylon twill · Matte two-way zip · Articulated sleeves',
+    specs: 'JAPANESE NYLON TWILL · MATTE TWO-WAY ZIP · WATER REPELLENT',
     images: [
+      './public/brand/studio/lookbook-01.jpg',
       'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1539533018447-63fcce2678e3?auto=format&fit=crop&w=900&q=85'
+      'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=900&q=85'
     ],
     desc: 'Water-repellent Japanese nylon twill jacket with articulated sleeves, matte two-way zip, and concealed welt pockets.',
     order: 4
   },
   {
     id: 'aw-tee-05',
+    sku: 'AW—005',
     name: 'AW Monogram Heavyweight T-Shirt',
     category: 'clothing',
     subCategory: 'T-shirts',
     edits: ['essentials', 'bestsellers'],
     price: 85,
-    badge: 'BESTSELLER',
+    badge: '310 GSM',
     badgeType: 'noir',
     availability: 'in-stock',
     colors: ['Bone', 'Noir', 'Oxide'],
     allSizes: CLOTHING_SIZES,
     availableSizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
-    specs: '310 GSM combed cotton jersey · High-density mock collar · Woven AW neck label',
+    specs: '310 GSM COMBED COTTON · MOCK COLLAR · WOVEN AW LABEL',
     images: [
       'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=900&q=85',
       'https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=900&q=85'
+      './public/brand/studio/hoodie-noir.jpg'
     ],
     desc: '310 GSM combed cotton jersey T-shirt with structured mock rib collar and tonal AW monogram woven detail.',
     order: 5
   },
   {
     id: 'aw-court-06',
+    sku: 'AW—006',
     name: 'Aether Court High-Top',
     category: 'sneakers',
     subCategory: 'High-top',
     edits: ['sneakers', 'bestsellers'],
     price: 345,
-    badge: 'BESTSELLER',
+    badge: 'CORE',
     badgeType: 'noir',
     availability: 'in-stock',
     colors: ['Noir / White', 'Bone / Oxide'],
     allSizes: ['EU 39', 'EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44', 'EU 45', 'EU 46'],
     availableSizes: ['EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44', 'EU 45'],
-    specs: 'Full-grain tumbled leather · Padded ankle collar · Contrast stitched cupsole',
+    specs: 'FULL-GRAIN LEATHER · PADDED COLLAR · STITCHED CUPSOLE',
     images: [
       'https://images.unsplash.com/photo-1560769629-975ec94e6a86?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1600185365926-3a2ce3cdb9eb?auto=format&fit=crop&w=900&q=85'
+      './public/brand/studio/aw01-obsidian.jpg',
+      './public/brand/studio/runner-bone.jpg'
     ],
     desc: 'Heritage basketball proportions refined through full-grain leather panels and a padded architectural ankle collar.',
     order: 6
   },
   {
     id: 'aw-trouser-07',
+    sku: 'AW—007',
     name: 'Tailored Wide-Leg Cargo Trousers',
     category: 'clothing',
     subCategory: 'Trousers',
@@ -162,20 +171,21 @@ const PRODUCTS = [
     badge: 'NEW',
     badgeType: 'oxide',
     availability: 'in-stock',
-    colors: ['Noir', 'Stone'],
+    colors: ['Slate', 'Noir'],
     allSizes: CLOTHING_SIZES,
     availableSizes: ['XS', 'S', 'M', 'L', 'XL'],
-    specs: 'Cotton-nylon ripstop blend · Concealed bellow pockets · Drawcord ankle cinch',
+    specs: 'COTTON-NYLON RIPSTOP · CONCEALED POCKETS · CINCH HEMS',
     images: [
       'https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1509631179647-0177331693ae?auto=format&fit=crop&w=900&q=85',
+      './public/brand/studio/lookbook-01.jpg',
       'https://images.unsplash.com/photo-1552374196-1ab2a1c593e8?auto=format&fit=crop&w=900&q=85'
     ],
-    desc: 'Relaxed wide-leg ripstop utility trousers with concealed bellow pockets and adjustable drawcord hems for clean sneaker stacking.',
+    desc: 'Relaxed wide-leg ripstop utility trousers with concealed bellow pockets and adjustable drawcord hems.',
     order: 7
   },
   {
     id: 'aw-lifestyle-08',
+    sku: 'AW—008',
     name: 'Studio Monochrome Lifestyle Sneaker',
     category: 'sneakers',
     subCategory: 'Lifestyle',
@@ -187,17 +197,18 @@ const PRODUCTS = [
     colors: ['Pure Bone', 'Warm Stone'],
     allSizes: ['EU 36', 'EU 37', 'EU 38', 'EU 39', 'EU 40', 'EU 41', 'EU 42', 'EU 43'],
     availableSizes: ['EU 36', 'EU 37', 'EU 38', 'EU 39', 'EU 40', 'EU 41'],
-    specs: 'Supple Italian nubuck · Tonal stitching · Cushioned calfskin footbed',
+    specs: 'ITALIAN NUBUCK · TONAL STITCHING · CALFSKIN FOOTBED',
     images: [
       'https://images.unsplash.com/photo-1600185365926-3a2ce3cdb9eb?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1595950653106-6c9ebd614d3a?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=900&q=85'
+      './public/brand/studio/runner-bone.jpg',
+      './public/brand/studio/aw01-obsidian.jpg'
     ],
-    desc: 'Minimalist everyday lifestyle sneaker built with supple nubuck leather, tonal stitching, and cushioned leather footbed.',
+    desc: 'Minimalist everyday lifestyle sneaker built with supple nubuck leather and a cushioned leather footbed.',
     order: 8
   },
   {
     id: 'aw-sweatshirt-09',
+    sku: 'AW—009',
     name: 'Architectural Crewneck Sweatshirt',
     category: 'clothing',
     subCategory: 'Sweatshirts',
@@ -209,10 +220,10 @@ const PRODUCTS = [
     colors: ['Bone', 'Noir'],
     allSizes: CLOTHING_SIZES,
     availableSizes: ['XS', 'S', 'M', 'L', 'XL'],
-    specs: '480 GSM loopback cotton · Reinforced rib cuffs · Minimal flatlock seams',
+    specs: '480 GSM LOOPBACK COTTON · REINFORCED RIBS · FLATLOCK SEAMS',
     images: [
       'https://images.unsplash.com/photo-1578768079052-aa76e52ff62e?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=900&q=85',
+      './public/brand/studio/hoodie-noir.jpg',
       'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=900&q=85'
     ],
     desc: 'Heavyweight loopback cotton crewneck finished with reinforced rib cuffs and clean minimal seaming.',
@@ -220,28 +231,30 @@ const PRODUCTS = [
   },
   {
     id: 'aw-bball-10',
+    sku: 'AW—010',
     name: 'AW-09 Oxide Basketball Sneaker',
     category: 'sneakers',
     subCategory: 'Basketball',
     edits: ['new', 'sneakers', 'limited'],
     price: 390,
-    badge: 'LIMITED STOCK',
+    badge: 'LIMITED',
     badgeType: 'oxide',
     availability: 'limited',
     colors: ['Oxide / Noir', 'Bone / Noir'],
     allSizes: ['EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44', 'EU 45', 'EU 46'],
     availableSizes: ['EU 42', 'EU 43', 'EU 44'],
-    specs: 'Sculpted sidewall midsole · Multi-directional court traction · Oxide accent heel',
+    specs: 'SCULPTED MIDSOLE · COURT TRACTION · OXIDE ACCENT',
     images: [
       'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1560769629-975ec94e6a86?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1600185365926-3a2ce3cdb9eb?auto=format&fit=crop&w=900&q=85'
+      './public/brand/studio/aw01-obsidian.jpg',
+      './public/brand/studio/runner-bone.jpg'
     ],
     desc: 'Court-ready silhouette featuring sculpted midsole sidewalls, multi-directional traction, and signature Oxide accents.',
     order: 10
   },
   {
     id: 'aw-jeans-11',
+    sku: 'AW—011',
     name: 'Washed Selvedge Straight Jeans',
     category: 'clothing',
     subCategory: 'Jeans',
@@ -253,39 +266,41 @@ const PRODUCTS = [
     colors: ['Charcoal Wash', 'Vintage Indigo'],
     allSizes: CLOTHING_SIZES,
     availableSizes: ['S', 'M', 'L', 'XL'],
-    specs: '14oz Japanese selvedge denim · Relaxed straight leg · Matte oxide-tone rivets',
+    specs: '14OZ JAPANESE SELVEDGE · STRAIGHT LEG · MATTE HARDWARE',
     images: [
       'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=900&q=85',
       'https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1552374196-1ab2a1c593e8?auto=format&fit=crop&w=900&q=85'
+      './public/brand/studio/lookbook-01.jpg'
     ],
     desc: '14oz Japanese selvedge denim cut with a relaxed straight leg, matte hardware, and subtle enzyme stone wash.',
     order: 11
   },
   {
     id: 'aw-tracksuit-12',
+    sku: 'AW—012',
     name: 'Nylon Studio Tracksuit Set',
     category: 'clothing',
     subCategory: 'Tracksuits',
     edits: ['new', 'outerwear', 'limited'],
     price: 310,
-    badge: 'LIMITED STOCK',
+    badge: 'LIMITED',
     badgeType: 'oxide',
     availability: 'limited',
     colors: ['Noir / Stone Piping', 'Bone'],
     allSizes: CLOTHING_SIZES,
     availableSizes: ['S', 'M', 'L'],
-    specs: 'Crinkled technical nylon · Breathable mesh lining · Zipped ankle cuffs',
+    specs: 'CRINKLED TECHNICAL NYLON · MESH LINING · ZIPPED ANKLES',
     images: [
       'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1523398002811-999ca8dec234?auto=format&fit=crop&w=900&q=85',
+      './public/brand/studio/lookbook-01.jpg',
       'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=900&q=85'
     ],
-    desc: 'Two-piece crinkled technical nylon tracksuit with mesh ventilation, tonal AW chest embroidery, and zipped ankle cuffs.',
+    desc: 'Two-piece crinkled technical nylon tracksuit with mesh ventilation and zipped ankle cuffs.',
     order: 12
   },
   {
     id: 'aw-shorts-13',
+    sku: 'AW—013',
     name: 'Heavy French Terry Studio Shorts',
     category: 'clothing',
     subCategory: 'Shorts',
@@ -297,17 +312,18 @@ const PRODUCTS = [
     colors: ['Noir', 'Bone', 'Stone'],
     allSizes: CLOTHING_SIZES,
     availableSizes: ['XS', 'S', 'M', 'L', 'XL'],
-    specs: '460 GSM organic cotton terry · Deep welt pockets · Elongated matte drawstrings',
+    specs: '460 GSM COTTON TERRY · DEEP WELT POCKETS · MATTE TIPS',
     images: [
       'https://images.unsplash.com/photo-1591195853828-11db59a44f6b?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1556821840-3a63f95609a7?auto=format&fit=crop&w=900&q=85'
+      './public/brand/studio/hoodie-noir.jpg',
+      'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=900&q=85'
     ],
     desc: 'Above-the-knee 460 GSM cotton terry shorts featuring deep welt pockets and elongated matte-tipped drawstrings.',
     order: 13
   },
   {
     id: 'aw-casual-14',
+    sku: 'AW—014',
     name: 'Archive Suede Casual Sneaker',
     category: 'sneakers',
     subCategory: 'Casual',
@@ -319,11 +335,11 @@ const PRODUCTS = [
     colors: ['Warm Stone'],
     allSizes: ['EU 37', 'EU 38', 'EU 39', 'EU 40', 'EU 41', 'EU 42'],
     availableSizes: [],
-    specs: 'Italian brushed suede · Low-profile vulcanized sole · Archive run',
+    specs: 'ITALIAN SUEDE · VULCANIZED SOLE · ARCHIVE RUN',
     images: [
       'https://images.unsplash.com/photo-1525966222134-fcfa99b8ae77?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1549298916-b41d501d3772?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1600185365926-3a2ce3cdb9eb?auto=format&fit=crop&w=900&q=85'
+      './public/brand/studio/aw01-obsidian.jpg',
+      './public/brand/studio/runner-bone.jpg'
     ],
     desc: 'Low-profile Italian suede casual footwear with gum-toned outsole. Archive run currently sold out.',
     order: 14
@@ -369,7 +385,7 @@ function saveStorage(key, value) {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // ignore storage errors
+    // ignore
   }
 }
 
@@ -378,6 +394,7 @@ function fmt(amount) {
 }
 
 // DOM Elements
+const lookbookStack = document.getElementById('lookbookStack');
 const productGrid = document.getElementById('productGrid');
 const emptyCatalogue = document.getElementById('emptyCatalogue');
 const resultCount = document.getElementById('resultCount');
@@ -466,16 +483,72 @@ function showToast(msg) {
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     toastEl.hidden = true;
-  }, 2800);
+  }, 2600);
 }
 
-// Configure Direct WhatsApp Concierge Link
 if (directWhatsappBtn) {
-  const helloMsg = encodeURIComponent(`Hello ${STORE_CONFIG.brandName}, I would like assistance with sizing and product availability.`);
+  const helloMsg = encodeURIComponent(`Hello ${STORE_CONFIG.brandName}, I would like sizing or availability assistance.`);
   directWhatsappBtn.href = `https://wa.me/${STORE_CONFIG.whatsappNumber}?text=${helloMsg}`;
 }
 
-// Dynamic Filter Options & Active Filter Count
+function getAvailabilityLabel(avail) {
+  if (avail === 'limited') return { text: 'Limited', cls: 'limited' };
+  if (avail === 'sold-out') return { text: 'Sold Out', cls: 'sold-out' };
+  return { text: 'In Stock', cls: 'in-stock' };
+}
+
+// Reusable Product Card with 1-Click Hover Size Matrix
+function buildProductCardHTML(p) {
+  const avail = getAvailabilityLabel(p.availability);
+  const isSoldOut = p.availability === 'sold-out';
+  const badgeCls = p.badgeType === 'oxide' ? 'badge-oxide' : p.badgeType === 'stone' ? 'badge-stone' : '';
+  const secondImg = p.images[1]
+    ? `<img src="${p.images[1]}" alt="" class="img-secondary" loading="lazy" aria-hidden="true" />`
+    : '';
+
+  const sizeButtons = isSoldOut
+    ? `<span class="quick-size-label">Archive Run — Sold Out</span>`
+    : `
+      <span class="quick-size-label">Quick Add Size</span>
+      <div class="quick-size-list">
+        ${p.allSizes
+          .map((sz) => {
+            const ok = p.availableSizes.includes(sz);
+            const shortLabel = sz.replace('EU ', '');
+            return `<button type="button" class="qs-btn" data-quick-add-id="${p.id}" data-quick-add-size="${sz}" ${ok ? '' : 'disabled'} aria-label="Add ${p.name} size ${sz}">${shortLabel}</button>`;
+          })
+          .join('')}
+      </div>
+    `;
+
+  return `
+    <article class="product-card" data-product-id="${p.id}">
+      <div class="product-media" data-open-detail="${p.id}">
+        <img src="${p.images[0]}" alt="${p.name} — AETHER WEARS" loading="lazy" />
+        ${secondImg}
+        ${p.badge ? `<span class="p-badge ${badgeCls}">${p.badge}</span>` : ''}
+        <div class="quick-size-bar">${sizeButtons}</div>
+      </div>
+      <div class="product-meta-line">
+        <span>${p.subCategory}</span>
+        <span class="avail-dot ${avail.cls}">${avail.text}</span>
+      </div>
+      <button type="button" class="product-title-btn" data-open-detail="${p.id}">${p.name}</button>
+      <div class="product-bottom-row">
+        <span class="product-price">${fmt(p.price)}</span>
+        <span class="product-sku">${p.sku}</span>
+      </div>
+    </article>
+  `;
+}
+
+// Render Sticky Shop-the-Look Editorial Stack
+function renderLookbookStack() {
+  const featured = PRODUCTS.filter((p) => p.lookbook);
+  lookbookStack.innerHTML = featured.map(buildProductCardHTML).join('');
+}
+
+// Dynamic Filters & Sorting
 function syncFilterOptions() {
   const subs =
     state.category === 'clothing'
@@ -519,7 +592,6 @@ function updateActiveFilterBadge() {
   activeFilterCount.hidden = count === 0;
 }
 
-// Cumulative Filtering + Sorting
 function getFilteredProducts() {
   const list = PRODUCTS.filter((p) => {
     if (state.category !== 'all' && p.category !== state.category) return false;
@@ -541,7 +613,7 @@ function getFilteredProducts() {
 
     if (state.search.trim()) {
       const q = state.search.trim().toLowerCase();
-      const hay = `${p.name} ${p.category} ${p.subCategory} ${p.specs} ${p.desc} ${p.colors.join(' ')}`.toLowerCase();
+      const hay = `${p.sku} ${p.name} ${p.category} ${p.subCategory} ${p.specs} ${p.desc} ${p.colors.join(' ')}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
 
@@ -556,16 +628,10 @@ function getFilteredProducts() {
   return list;
 }
 
-function getAvailabilityLabel(avail) {
-  if (avail === 'limited') return { text: 'Limited', cls: 'limited' };
-  if (avail === 'sold-out') return { text: 'Sold Out', cls: 'sold-out' };
-  return { text: 'In Stock', cls: 'in-stock' };
-}
-
 function renderCatalogue() {
   updateActiveFilterBadge();
   const matches = getFilteredProducts();
-  resultCount.textContent = `Showing ${matches.length} of ${PRODUCTS.length} ${matches.length === 1 ? 'piece' : 'pieces'}`;
+  resultCount.textContent = `${matches.length} ${matches.length === 1 ? 'piece' : 'pieces'}`;
 
   if (!matches.length) {
     productGrid.innerHTML = '';
@@ -574,37 +640,7 @@ function renderCatalogue() {
   }
 
   emptyCatalogue.hidden = true;
-  productGrid.innerHTML = matches
-    .map((p) => {
-      const avail = getAvailabilityLabel(p.availability);
-      const isSoldOut = p.availability === 'sold-out';
-      const badgeCls = p.badgeType === 'oxide' ? 'badge-oxide' : p.badgeType === 'stone' ? 'badge-stone' : '';
-      const sizeSummary = isSoldOut ? '0 sizes' : `${p.availableSizes.length} sizes`;
-      const secondImg = p.images[1] ? `<img src="${p.images[1]}" alt="" class="img-secondary" loading="lazy" aria-hidden="true" />` : '';
-
-      return `
-        <article class="product-card" data-product-id="${p.id}">
-          <div class="product-media" data-open-detail="${p.id}">
-            <img src="${p.images[0]}" alt="${p.name} — AETHER WEARS" loading="lazy" />
-            ${secondImg}
-            ${p.badge ? `<span class="p-badge ${badgeCls}">${p.badge}</span>` : ''}
-            <button type="button" class="card-quick-trigger" data-open-detail="${p.id}" ${isSoldOut ? 'disabled' : ''}>
-              ${isSoldOut ? 'Sold Out' : 'Quick View & Select Size'}
-            </button>
-          </div>
-          <div class="product-meta-line">
-            <span>${p.subCategory}</span>
-            <span class="avail-dot ${avail.cls}">${avail.text}</span>
-          </div>
-          <button type="button" class="product-title-btn" data-open-detail="${p.id}">${p.name}</button>
-          <div class="product-bottom-row">
-            <span class="product-price">${fmt(p.price)}</span>
-            <span class="product-size-hint">${sizeSummary}</span>
-          </div>
-        </article>
-      `;
-    })
-    .join('');
+  productGrid.innerHTML = matches.map(buildProductCardHTML).join('');
 }
 
 function resetAllFilters() {
@@ -662,46 +698,45 @@ function applyDepartmentOrEdit(key) {
   document.getElementById('shop').scrollIntoView({ behavior: 'smooth' });
 }
 
-// Mobile Filter Accordion Toggle
+// Delegated Card Clicks (1-Click Quick Size Add + Open Detail Modal)
+function handleCardContainerClick(e) {
+  const qsBtn = e.target.closest('[data-quick-add-id]');
+  if (qsBtn) {
+    e.stopPropagation();
+    if (qsBtn.disabled) return;
+    const product = PRODUCTS.find((p) => p.id === qsBtn.dataset.quickAddId);
+    if (!product) return;
+    addToCart(product, qsBtn.dataset.quickAddSize, product.colors[0], 1);
+    openBag();
+    return;
+  }
+
+  const detailTrigger = e.target.closest('[data-open-detail]');
+  if (detailTrigger) {
+    openProductDetail(detailTrigger.dataset.openDetail);
+  }
+}
+
+productGrid.addEventListener('click', handleCardContainerClick);
+lookbookStack.addEventListener('click', handleCardContainerClick);
+
+// Mobile Filter Accordion
 mobileFilterToggle.addEventListener('click', () => {
   const isOpen = filterPanel.classList.toggle('is-open');
   mobileFilterToggle.setAttribute('aria-expanded', String(isOpen));
 });
 
-// Filter & Sort Listeners
+// Filter & Sort Events
 document.querySelectorAll('#primaryCategoryBar .tab-btn').forEach((btn) => {
   btn.addEventListener('click', () => applyCategoryTab(btn.dataset.cat));
 });
 
-subCategorySelect.addEventListener('change', (e) => {
-  state.subCategory = e.target.value;
-  renderCatalogue();
-});
-
-sizeFilterSelect.addEventListener('change', (e) => {
-  state.size = e.target.value;
-  renderCatalogue();
-});
-
-priceFilterSelect.addEventListener('change', (e) => {
-  state.priceRange = e.target.value;
-  renderCatalogue();
-});
-
-availabilitySelect.addEventListener('change', (e) => {
-  state.availability = e.target.value;
-  renderCatalogue();
-});
-
-sortSelect.addEventListener('change', (e) => {
-  state.sort = e.target.value;
-  renderCatalogue();
-});
-
-searchInput.addEventListener('input', (e) => {
-  state.search = e.target.value;
-  renderCatalogue();
-});
+subCategorySelect.addEventListener('change', (e) => { state.subCategory = e.target.value; renderCatalogue(); });
+sizeFilterSelect.addEventListener('change', (e) => { state.size = e.target.value; renderCatalogue(); });
+priceFilterSelect.addEventListener('change', (e) => { state.priceRange = e.target.value; renderCatalogue(); });
+availabilitySelect.addEventListener('change', (e) => { state.availability = e.target.value; renderCatalogue(); });
+sortSelect.addEventListener('change', (e) => { state.sort = e.target.value; renderCatalogue(); });
+searchInput.addEventListener('input', (e) => { state.search = e.target.value; renderCatalogue(); });
 
 document.querySelectorAll('.chip-toggle[data-flag]').forEach((chip) => {
   chip.addEventListener('click', () => {
@@ -727,7 +762,6 @@ document.querySelectorAll('.chip-toggle[data-edit]').forEach((chip) => {
 clearFiltersBtn.addEventListener('click', resetAllFilters);
 emptyResetBtn.addEventListener('click', resetAllFilters);
 
-// Navigation, Category Cards & Hero Pillars
 document.querySelectorAll('[data-nav-action]').forEach((el) => {
   el.addEventListener('click', () => {
     const act = el.dataset.navAction;
@@ -751,7 +785,7 @@ pillarItems.forEach((item) => {
   });
 });
 
-// Mobile Drawer with Focus Management
+// Mobile Drawer
 function openMobileDrawer() {
   state.lastFocusedEl = document.activeElement;
   mobileDrawer.hidden = false;
@@ -769,14 +803,8 @@ function closeMobileDrawer() {
 
 mobileMenuBtn.addEventListener('click', openMobileDrawer);
 mobileDrawerClose.addEventListener('click', closeMobileDrawer);
-mobileDrawer.addEventListener('click', (e) => {
-  if (e.target === mobileDrawer) closeMobileDrawer();
-});
-
-document.querySelectorAll('[data-mobile-close]').forEach((el) => {
-  el.addEventListener('click', closeMobileDrawer);
-});
-
+mobileDrawer.addEventListener('click', (e) => { if (e.target === mobileDrawer) closeMobileDrawer(); });
+document.querySelectorAll('[data-mobile-close]').forEach((el) => el.addEventListener('click', closeMobileDrawer));
 document.querySelectorAll('[data-mobile-action]').forEach((el) => {
   el.addEventListener('click', () => {
     const act = el.dataset.mobileAction;
@@ -786,7 +814,7 @@ document.querySelectorAll('[data-mobile-action]').forEach((el) => {
   });
 });
 
-// Product Quick-View Modal (with Specs & Related Products)
+// Product Quick-View Modal
 function openProductDetail(productId) {
   const product = PRODUCTS.find((p) => p.id === productId);
   if (!product) return;
@@ -803,8 +831,8 @@ function openProductDetail(productId) {
   modalThumbs.innerHTML = product.images
     .map(
       (src, i) => `
-      <button type="button" class="modal-thumb ${i === 0 ? 'active' : ''}" data-thumb-src="${src}" aria-label="View image ${i + 1}">
-        <img src="${src}" alt="${product.name} angle ${i + 1}" />
+      <button type="button" class="modal-thumb ${i === 0 ? 'active' : ''}" data-thumb-src="${src}" aria-label="View angle ${i + 1}">
+        <img src="${src}" alt="${product.name} view ${i + 1}" />
       </button>
     `
     )
@@ -819,7 +847,7 @@ function openProductDetail(productId) {
   }
 
   const avail = getAvailabilityLabel(product.availability);
-  modalCategory.textContent = `${product.category} / ${product.subCategory}`;
+  modalCategory.textContent = `${product.sku} · ${product.subCategory}`;
   modalStockStatus.textContent = avail.text;
   modalStockStatus.className = `stock-pill avail-dot ${avail.cls}`;
   modalTitle.textContent = product.name;
@@ -832,7 +860,7 @@ function openProductDetail(productId) {
     .map((c) => `<button type="button" class="color-pill ${c === state.modalColor ? 'active' : ''}" data-color="${c}">${c}</button>`)
     .join('');
 
-  sizeSystemLabel.textContent = product.category === 'sneakers' ? 'EU Sizing (36–46)' : 'Standard Fit (XS–XXL)';
+  sizeSystemLabel.textContent = product.category === 'sneakers' ? 'EU 36–46' : 'XS–XXL';
   sizeErrorMsg.hidden = true;
 
   modalSizeOptions.innerHTML = product.allSizes
@@ -847,7 +875,6 @@ function openProductDetail(productId) {
   modalAddBtn.disabled = isSoldOut;
   modalAddBtn.textContent = isSoldOut ? 'Sold Out' : 'Add to Bag';
 
-  // Related Products (3 same-category pieces excluding current)
   const related = PRODUCTS.filter((p) => p.id !== product.id && p.category === product.category).slice(0, 3);
   modalRelatedGrid.innerHTML = related
     .map(
@@ -871,11 +898,6 @@ function closeProductDetail() {
   document.body.style.overflow = '';
   if (state.lastFocusedEl) state.lastFocusedEl.focus();
 }
-
-productGrid.addEventListener('click', (e) => {
-  const trigger = e.target.closest('[data-open-detail]');
-  if (trigger && !trigger.disabled) openProductDetail(trigger.dataset.openDetail);
-});
 
 modalRelatedGrid.addEventListener('click', (e) => {
   const card = e.target.closest('[data-related-id]');
@@ -929,17 +951,14 @@ modalAddBtn.addEventListener('click', () => {
 });
 
 modalCloseBtn.addEventListener('click', closeProductDetail);
-productModal.addEventListener('click', (e) => {
-  if (e.target === productModal) closeProductDetail();
-});
+productModal.addEventListener('click', (e) => { if (e.target === productModal) closeProductDetail(); });
 
-// Slide-Out Shopping Bag, Promo Codes & Order Review
+// Shopping Bag, Promo Codes & Order Review
 function addToCart(product, size, color, qty) {
   const variantKey = `${product.id}__${size}__${color}`;
   const existing = state.cart.find((item) => item.key === variantKey);
-  if (existing) {
-    existing.qty += qty;
-  } else {
+  if (existing) existing.qty += qty;
+  else {
     state.cart.push({
       key: variantKey,
       id: product.id,
@@ -953,16 +972,14 @@ function addToCart(product, size, color, qty) {
   }
   saveStorage(CART_STORAGE_KEY, state.cart);
   renderCart();
-  showToast(`Added ${product.name} (${size}) to your bag.`);
+  showToast(`Added ${product.name} (${size}) to bag.`);
 }
 
 function updateCartQty(key, delta) {
   const item = state.cart.find((i) => i.key === key);
   if (!item) return;
   item.qty += delta;
-  if (item.qty <= 0) {
-    state.cart = state.cart.filter((i) => i.key !== key);
-  }
+  if (item.qty <= 0) state.cart = state.cart.filter((i) => i.key !== key);
   saveStorage(CART_STORAGE_KEY, state.cart);
   renderCart();
 }
@@ -994,18 +1011,18 @@ function renderCart() {
   const progress = Math.min(100, Math.round(((subtotal - discount) / STORE_CONFIG.freeDeliveryThreshold) * 100));
   deliveryFill.style.width = `${Math.max(0, progress)}%`;
   if (subtotal === 0) {
-    deliveryNote.textContent = `Complimentary express delivery on orders over ${fmt(STORE_CONFIG.freeDeliveryThreshold)}.`;
+    deliveryNote.textContent = `Complimentary express delivery over ${fmt(STORE_CONFIG.freeDeliveryThreshold)}.`;
   } else if (freeDelivery) {
     deliveryNote.textContent = 'Complimentary express delivery unlocked.';
   } else {
-    deliveryNote.textContent = `Add ${fmt(STORE_CONFIG.freeDeliveryThreshold - (subtotal - discount))} more for complimentary express delivery.`;
+    deliveryNote.textContent = `Add ${fmt(STORE_CONFIG.freeDeliveryThreshold - (subtotal - discount))} more for complimentary delivery.`;
   }
 
   if (!state.cart.length) {
     bagItemsContainer.innerHTML = `
       <div class="bag-empty">
-        <p>Your AETHER WEARS shopping bag is currently empty.</p>
-        <button type="button" class="btn btn-outline-noir" id="emptyBagShopBtn">Explore Collection</button>
+        <p>Your AETHER WEARS bag is empty.</p>
+        <button type="button" class="btn btn-outline-noir" id="emptyBagShopBtn">Explore Archive</button>
       </div>
     `;
     const btn = document.getElementById('emptyBagShopBtn');
@@ -1021,7 +1038,7 @@ function renderCart() {
               <span>${item.name}</span>
               <strong class="mono-val">${fmt(item.unitPrice * item.qty)}</strong>
             </div>
-            <p class="bag-item-variant">Size: ${item.size} &middot; Colour: ${item.color}</p>
+            <p class="bag-item-variant">${item.size} &middot; ${item.color}</p>
             <p class="bag-item-unit">${fmt(item.unitPrice)} each</p>
             <div class="bag-item-controls">
               <div class="mini-qty">
@@ -1071,7 +1088,7 @@ function renderOrderReview() {
       <div class="review-line">
         <div>
           <strong>${item.qty}&times; ${item.name}</strong>
-          <p class="review-line-meta">Size ${item.size} &middot; ${item.color}</p>
+          <p class="review-line-meta">${item.size} &middot; ${item.color}</p>
         </div>
         <span class="mono-val">${fmt(item.unitPrice * item.qty)}</span>
       </div>
@@ -1105,9 +1122,7 @@ bagTriggerBtn.addEventListener('click', openBag);
 bagCloseBtn.addEventListener('click', closeBag);
 continueShoppingBtn.addEventListener('click', closeBag);
 closeFromReviewBtn.addEventListener('click', closeBag);
-bagBackdrop.addEventListener('click', (e) => {
-  if (e.target === bagBackdrop) closeBag();
-});
+bagBackdrop.addEventListener('click', (e) => { if (e.target === bagBackdrop) closeBag(); });
 
 bagItemsContainer.addEventListener('click', (e) => {
   const inc = e.target.closest('[data-inc]');
@@ -1123,21 +1138,20 @@ clearCartBtn.addEventListener('click', () => {
   state.cart = [];
   saveStorage(CART_STORAGE_KEY, state.cart);
   renderCart();
-  showToast('Shopping bag cleared.');
+  showToast('Bag cleared.');
 });
 
-// Promo Code Validation
 promoForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const code = promoInput.value.trim().toUpperCase();
   if (!code) {
-    promoFeedback.textContent = 'Enter a promo code to apply.';
+    promoFeedback.textContent = 'Enter a promo code.';
     promoFeedback.className = 'promo-feedback is-error';
     return;
   }
   const match = STORE_CONFIG.promoCodes[code];
   if (!match) {
-    promoFeedback.textContent = `Code "${code}" is not valid. Try AETHER10.`;
+    promoFeedback.textContent = `Code "${code}" is invalid. Try AETHER10.`;
     promoFeedback.className = 'promo-feedback is-error';
     return;
   }
@@ -1156,14 +1170,9 @@ removePromoBtn.addEventListener('click', () => {
   renderCart();
 });
 
-reviewOrderBtn.addEventListener('click', () => {
-  if (!state.cart.length) return;
-  showBagView('review');
-});
-
+reviewOrderBtn.addEventListener('click', () => { if (state.cart.length) showBagView('review'); });
 backToBagBtn.addEventListener('click', () => showBagView('cart'));
 
-// Order Summary Formatter (WhatsApp + Clipboard)
 function buildOrderSummaryText() {
   const { totalQty, subtotal, discount, freeDelivery, delivery, total } = calculateTotals();
   const lines = [
@@ -1198,32 +1207,28 @@ whatsappCheckoutBtn.addEventListener('click', () => {
 
 copyOrderBtn.addEventListener('click', async () => {
   if (!state.cart.length) return;
-  const text = buildOrderSummaryText();
   try {
-    await navigator.clipboard.writeText(text);
+    await navigator.clipboard.writeText(buildOrderSummaryText());
     showToast('Order summary copied to clipboard.');
   } catch {
-    showToast('Unable to access clipboard — use WhatsApp button to send.');
+    showToast('Unable to access clipboard.');
   }
 });
 
-// Newsletter Validation
 newsletterForm.addEventListener('submit', (e) => {
   e.preventDefault();
   const email = newsletterEmail.value.trim();
-  const valid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-  if (!valid) {
-    newsletterStatus.textContent = 'Please enter a valid email address.';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    newsletterStatus.textContent = 'Enter a valid email address.';
     newsletterStatus.className = 'newsletter-status is-error';
     newsletterEmail.focus();
     return;
   }
-  newsletterStatus.textContent = `Confirmed — ${email} has been added to the AETHER WEARS private drop list (demo state).`;
+  newsletterStatus.textContent = `Registered — ${email} added to private drop list (demo).`;
   newsletterStatus.className = 'newsletter-status is-success';
   newsletterEmail.value = '';
 });
 
-// Keyboard Escape Support
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (!productModal.hidden) closeProductDetail();
@@ -1232,7 +1237,8 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// Initialise Storefront
+// Initialise Flagship
+renderLookbookStack();
 syncFilterOptions();
 renderCatalogue();
 renderCart();

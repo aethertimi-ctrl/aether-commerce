@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AETHER WEARS — Studio Admin</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <link rel="icon" type="image/png" href="./public/brand/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./admin.css" />
+</head>
+<body>
+  <header class="admin-header">
+    <div class="admin-container admin-header-inner">
+      <div class="admin-brand">
+        <a href="./index.html" aria-label="Back to AETHER WEARS Storefront">
+          <img src="./public/brand/aether-wears-logo-dark-web.png" alt="AETHER WEARS" class="admin-wordmark" />
+        </a>
+        <span class="mono-pill">STUDIO ADMIN</span>
+      </div>
+      <div class="admin-header-actions">
+        <a href="./index.html" class="btn btn-outline btn-sm">View Storefront</a>
+        <button type="button" class="btn btn-noir btn-sm" id="signOutBtn" hidden>Sign Out</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="admin-container admin-main">
+    <!-- Login View -->
+    <section class="login-card" id="loginSection">
+      <img src="./public/brand/aw-monogram-dark-web.png" alt="AW" class="login-monogram" />
+      <h1>AETHER WEARS Admin</h1>
+      <p class="muted">Sign in with your Supabase admin account to upload photos, manage stock, and publish drops.</p>
+      <form id="loginForm" class="stack-form">
+        <div class="field">
+          <label for="loginEmail">Admin Email</label>
+          <input type="email" id="loginEmail" required autocomplete="email" placeholder="you@aetherwears.com" />
+        </div>
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" required autocomplete="current-password" placeholder="Enter your password" />
+        </div>
+        <button type="submit" class="btn btn-noir btn-full" id="loginSubmitBtn">Sign In</button>
+        <p class="form-msg" id="loginMsg" aria-live="polite"></p>
+      </form>
+    </section>
+
+    <!-- Authenticated Dashboard View -->
+    <section id="dashboardSection" hidden>
+      <div class="dash-top">
+        <div>
+          <span class="eyebrow">LIVE SUPABASE INVENTORY</span>
+          <h2>Product Manager</h2>
+        </div>
+        <div class="dash-top-actions">
+          <button type="button" class="btn btn-outline btn-sm" id="refreshBtn">Refresh</button>
+          <button type="button" class="btn btn-noir btn-sm" id="newProductScrollBtn">+ Add Product</button>
+        </div>
+      </div>
+
+      <div class="dash-grid">
+        <!-- Product Editor Form -->
+        <div class="panel" id="editorPanel">
+          <div class="panel-head">
+            <h3 id="formTitle">Add New Product</h3>
+            <button type="button" class="link-btn" id="cancelEditBtn" hidden>Cancel Edit</button>
+          </div>
+
+          <form id="productForm" class="stack-form">
+            <input type="hidden" id="prodId" />
+
+            <!-- Photo Uploader -->
+            <div class="field">
+              <label for="photoInput">Product Photos (1&ndash;3 images from phone or desktop)</label>
+              <div class="upload-box">
+                <input type="file" id="photoInput" accept="image/*" multiple />
+                <p class="muted-xs" id="uploadStatus">Select photos to upload straight to Supabase Storage.</p>
+              </div>
+              <div class="uploaded-thumbs" id="uploadedThumbs"></div>
+            </div>
+
+            <div class="two-col">
+              <div class="field">
+                <label for="prodName">Product Name *</label>
+                <input type="text" id="prodName" required placeholder="e.g. AW-02 Bone High-Top" />
+              </div>
+              <div class="field">
+                <label for="prodSku">SKU / Lot Code *</label>
+                <input type="text" id="prodSku" required placeholder="e.g. AW—015" />
+              </div>
+            </div>
+
+            <div class="three-col">
+              <div class="field">
+                <label for="prodPrice">Price ($) *</label>
+                <input type="number" id="prodPrice" required min="1" step="1" placeholder="280" />
+              </div>
+              <div class="field">
+                <label for="prodCategory">Department *</label>
+                <select id="prodCategory">
+                  <option value="clothing">Clothing</option>
+                  <option value="sneakers">Sneakers</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="prodSubCategory">Style *</label>
+                <select id="prodSubCategory"></select>
+              </div>
+            </div>
+
+            <div class="three-col">
+              <div class="field">
+                <label for="prodAvailability">Stock Status</label>
+                <select id="prodAvailability">
+                  <option value="in-stock">In Stock</option>
+                  <option value="limited">Limited Stock</option>
+                  <option value="sold-out">Sold Out</option>
+                </select>
+              </div>
+              <div class="field">
+                <label for="prodBadge">Badge Label</label>
+                <input type="text" id="prodBadge" placeholder="NEW, LIMITED, 520 GSM" />
+              </div>
+              <div class="field">
+                <label for="prodBadgeType">Badge Tone</label>
+                <select id="prodBadgeType">
+                  <option value="">None</option>
+                  <option value="oxide">Oxide (#873F39)</option>
+                  <option value="noir">Noir (#181817)</option>
+                  <option value="stone">Stone (#A49D90)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Interactive Available Size Matrix -->
+            <div class="field">
+              <div class="label-row">
+                <label>Available Sizes (tap to toggle in-stock)</label>
+                <button type="button" class="link-btn" id="selectAllSizesBtn">Select All</button>
+              </div>
+              <div class="size-matrix" id="adminSizeMatrix"></div>
+            </div>
+
+            <!-- Collection / Edit Tags -->
+            <div class="field">
+              <label>Collection Tags</label>
+              <div class="tag-checks" id="adminEditTags">
+                <label class="check-chip"><input type="checkbox" value="new" checked /> New In</label>
+                <label class="check-chip"><input type="checkbox" value="limited" /> Limited Drops</label>
+                <label class="check-chip"><input type="checkbox" value="bestsellers" /> Core / Bestseller</label>
+                <label class="check-chip"><input type="checkbox" value="outerwear" /> Outerwear</label>
+                <label class="check-chip"><input type="checkbox" value="essentials" /> Essentials</label>
+                <label class="check-chip"><input type="checkbox" value="sneakers" /> Sneakers</label>
+              </div>
+            </div>
+
+            <div class="two-col">
+              <div class="field">
+                <label for="prodColors">Colours (comma-separated)</label>
+                <input type="text" id="prodColors" placeholder="Noir, Bone, Stone" value="Noir, Bone" />
+              </div>
+              <div class="field">
+                <label for="prodSpecs">Material / Specs</label>
+                <input type="text" id="prodSpecs" placeholder="520 GSM COTTON · BOXY FIT" />
+              </div>
+            </div>
+
+            <div class="field">
+              <label for="prodDesc">Description</label>
+              <textarea id="prodDesc" rows="3" placeholder="Concise architectural description of the piece..."></textarea>
+            </div>
+
+            <label class="check-inline">
+              <input type="checkbox" id="prodLookbook" />
+              <span>Feature in Homepage "Shop the Look" Spread</span>
+            </label>
+
+            <button type="submit" class="btn btn-noir btn-full" id="saveProductBtn">Publish Product to Live Store</button>
+            <p class="form-msg" id="productFormMsg" aria-live="polite"></p>
+          </form>
+        </div>
+
+        <!-- Live Inventory List -->
+        <div class="panel">
+          <div class="panel-head">
+            <h3>Live Products (<span id="liveCount">0</span>)</h3>
+            <input type="search" id="adminSearch" class="inline-search" placeholder="Filter list..." aria-label="Filter inventory" />
+          </div>
+          <div id="inventoryList" class="inventory-list">
+            <p class="muted-xs">Loading live products from Supabase...</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./supabase-config.js" defer></script>
+  <script src="./admin.js" defer></script>
+</body>
+</html>

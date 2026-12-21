@@ -107,9 +107,9 @@ const PRODUCTS = [
     availableSizes: ['S', 'M', 'L', 'XL', 'XXL'],
     specs: 'JAPANESE NYLON TWILL · MATTE TWO-WAY ZIP · WATER REPELLENT',
     images: [
+      './public/brand/studio/bomber-noir.jpg',
       './public/brand/studio/lookbook-01.jpg',
-      'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1591047139829-d91aecb6caea?auto=format&fit=crop&w=900&q=85'
+      './public/brand/studio/tracksuit-noir.jpg'
     ],
     desc: 'Water-repellent Japanese nylon twill jacket with articulated sleeves, matte two-way zip, and concealed welt pockets.',
     order: 4
@@ -130,8 +130,8 @@ const PRODUCTS = [
     availableSizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
     specs: '310 GSM COMBED COTTON · MOCK COLLAR · WOVEN AW LABEL',
     images: [
-      'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1583743814966-8936f5b7be1a?auto=format&fit=crop&w=900&q=85',
+      './public/brand/studio/tee-bone.jpg',
+      './public/brand/studio/crewneck-bone.jpg',
       './public/brand/studio/hoodie-noir.jpg'
     ],
     desc: '310 GSM combed cotton jersey T-shirt with structured mock rib collar and tonal AW monogram woven detail.',
@@ -153,9 +153,9 @@ const PRODUCTS = [
     availableSizes: ['EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44', 'EU 45'],
     specs: 'FULL-GRAIN LEATHER · PADDED COLLAR · STITCHED CUPSOLE',
     images: [
-      'https://images.unsplash.com/photo-1560769629-975ec94e6a86?auto=format&fit=crop&w=900&q=85',
+      './public/brand/studio/court-high.jpg',
       './public/brand/studio/aw01-obsidian.jpg',
-      './public/brand/studio/runner-bone.jpg'
+      './public/brand/studio/bball-oxide.jpg'
     ],
     desc: 'Heritage basketball proportions refined through full-grain leather panels and a padded architectural ankle collar.',
     order: 6
@@ -176,9 +176,9 @@ const PRODUCTS = [
     availableSizes: ['XS', 'S', 'M', 'L', 'XL'],
     specs: 'COTTON-NYLON RIPSTOP · CONCEALED POCKETS · CINCH HEMS',
     images: [
-      'https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?auto=format&fit=crop&w=900&q=85',
+      './public/brand/studio/cargo-slate.jpg',
       './public/brand/studio/lookbook-01.jpg',
-      'https://images.unsplash.com/photo-1552374196-1ab2a1c593e8?auto=format&fit=crop&w=900&q=85'
+      './public/brand/studio/jeans-charcoal.jpg'
     ],
     desc: 'Relaxed wide-leg ripstop utility trousers with concealed bellow pockets and adjustable drawcord hems.',
     order: 7
@@ -199,7 +199,7 @@ const PRODUCTS = [
     availableSizes: ['EU 36', 'EU 37', 'EU 38', 'EU 39', 'EU 40', 'EU 41'],
     specs: 'ITALIAN NUBUCK · TONAL STITCHING · CALFSKIN FOOTBED',
     images: [
-      'https://images.unsplash.com/photo-1600185365926-3a2ce3cdb9eb?auto=format&fit=crop&w=900&q=85',
+      './public/brand/studio/lifestyle-bone.jpg',
       './public/brand/studio/runner-bone.jpg',
       './public/brand/studio/aw01-obsidian.jpg'
     ],
@@ -222,9 +222,9 @@ const PRODUCTS = [
     availableSizes: ['XS', 'S', 'M', 'L', 'XL'],
     specs: '480 GSM LOOPBACK COTTON · REINFORCED RIBS · FLATLOCK SEAMS',
     images: [
-      'https://images.unsplash.com/photo-1578768079052-aa76e52ff62e?auto=format&fit=crop&w=900&q=85',
+      './public/brand/studio/crewneck-bone.jpg',
       './public/brand/studio/hoodie-noir.jpg',
-      'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=900&q=85'
+      './public/brand/studio/tee-bone.jpg'
     ],
     desc: 'Heavyweight loopback cotton crewneck finished with reinforced rib cuffs and clean minimal seaming.',
     order: 9
@@ -245,9 +245,9 @@ const PRODUCTS = [
     availableSizes: ['EU 42', 'EU 43', 'EU 44'],
     specs: 'SCULPTED MIDSOLE · COURT TRACTION · OXIDE ACCENT',
     images: [
-      'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=900&q=85',
-      './public/brand/studio/aw01-obsidian.jpg',
-      './public/brand/studio/runner-bone.jpg'
+      './public/brand/studio/bball-oxide.jpg',
+      './public/brand/studio/court-high.jpg',
+      './public/brand/studio/aw01-obsidian.jpg'
     ],
     desc: 'Court-ready silhouette featuring sculpted midsole sidewalls, multi-directional traction, and signature Oxide accents.',
     order: 10
@@ -268,8 +268,8 @@ const PRODUCTS = [
     availableSizes: ['S', 'M', 'L', 'XL'],
     specs: '14OZ JAPANESE SELVEDGE · STRAIGHT LEG · MATTE HARDWARE',
     images: [
-      'https://images.unsplash.com/photo-1541099649105-f69ad21f3246?auto=format&fit=crop&w=900&q=85',
-      'https://images.unsplash.com/photo-1624378439575-d8705ad7ae80?auto=format&fit=crop&w=900&q=85',
+      './public/brand/studio/jeans-charcoal.jpg',
+      './public/brand/studio/cargo-slate.jpg',
       './public/brand/studio/lookbook-01.jpg'
     ],
     desc: '14oz Japanese selvedge denim cut with a relaxed straight leg, matte hardware, and subtle enzyme stone wash.',
@@ -291,9 +291,9 @@ const PRODUCTS = [
     availableSizes: ['S', 'M', 'L'],
     specs: 'CRINKLED TECHNICAL NYLON · MESH LINING · ZIPPED ANKLES',
     images: [
-      'https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?auto=format&fit=crop&w=900&q=85',
-      './public/brand/studio/lookbook-01.jpg',
-      'https://images.unsplash.com/photo-1551028719-00167b16eac5?auto=format&fit=crop&w=900&q=85'
+      './public/brand/studio/tracksuit-noir.jpg',
+      './public/brand/studio/bomber-noir.jpg',
+      './public/brand/studio/lookbook-01.jpg'
     ],
     desc: 'Two-piece crinkled technical nylon tracksuit with mesh ventilation and zipped ankle cuffs.',
     order: 12
@@ -314,9 +314,9 @@ const PRODUCTS = [
     availableSizes: ['XS', 'S', 'M', 'L', 'XL'],
     specs: '460 GSM COTTON TERRY · DEEP WELT POCKETS · MATTE TIPS',
     images: [
-      'https://images.unsplash.com/photo-1591195853828-11db59a44f6b?auto=format&fit=crop&w=900&q=85',
+      './public/brand/studio/shorts-noir.jpg',
       './public/brand/studio/hoodie-noir.jpg',
-      'https://images.unsplash.com/photo-1521572163474-6864f9cf17ab?auto=format&fit=crop&w=900&q=85'
+      './public/brand/studio/tee-bone.jpg'
     ],
     desc: 'Above-the-knee 460 GSM cotton terry shorts featuring deep welt pockets and elongated matte-tipped drawstrings.',
     order: 13
@@ -337,7 +337,7 @@ const PRODUCTS = [
     availableSizes: [],
     specs: 'ITALIAN SUEDE · VULCANIZED SOLE · ARCHIVE RUN',
     images: [
-      'https://images.unsplash.com/photo-1525966222134-fcfa99b8ae77?auto=format&fit=crop&w=900&q=85',
+      './public/brand/studio/lifestyle-bone.jpg',
       './public/brand/studio/aw01-obsidian.jpg',
       './public/brand/studio/runner-bone.jpg'
     ],

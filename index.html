@@ -70,8 +70,8 @@
       <div class="header-right">
         <label for="currencySelect" class="sr-only">Select currency</label>
         <select id="currencySelect" class="currency-select" aria-label="Currency">
+          <option value="NGN" selected>NGN &#8358;</option>
           <option value="USD">USD $</option>
-          <option value="NGN">NGN &#8358;</option>
           <option value="GBP">GBP &pound;</option>
         </select>
         <button class="bag-btn" id="bagTriggerBtn" aria-label="Open shopping bag" aria-controls="bagBackdrop" type="button">
@@ -462,8 +462,8 @@
           <div class="review-items" id="reviewItemsList"></div>
           <div class="review-totals" id="reviewTotalsBlock"></div>
 
-          <div class="checkout-boundary-note" role="note">
-            <strong>Africa &amp; International Checkout:</strong> Send directly to our WhatsApp Concierge below. To activate instant online card &amp; bank transfer checkout, connect your <strong>Paystack</strong> key via Supabase Edge Functions.
+          <div class="checkout-boundary-note" id="checkoutPolicyNote" role="note">
+            <strong>Checkout in Naira (&#8358; NGN):</strong> All orders are confirmed via WhatsApp Concierge (<strong>08139342375</strong>). International orders are currently processed exclusively through WhatsApp for manual payment &amp; DHL dispatch confirmation.
           </div>
         </div>
 

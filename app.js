@@ -4,7 +4,8 @@
 
 const STORE_CONFIG = {
   brandName: 'AETHER WEARS',
-  whatsappNumber: '2348000000000',
+  whatsappNumber: '2348139342375',
+  whatsappDisplay: '08139342375',
   freeDeliveryThreshold: 250,
   deliveryFees: {
     local: 6,
@@ -370,7 +371,7 @@ const state = {
   priceRange: 'all',
   sort: 'featured',
   search: '',
-  currency: loadStorage(CURRENCY_STORAGE_KEY, 'USD'),
+  currency: loadStorage(CURRENCY_STORAGE_KEY, 'NGN'),
   deliveryZone: 'local',
   cart: loadStorage(CART_STORAGE_KEY, []),
   promoCode: loadStorage(PROMO_STORAGE_KEY, null),
@@ -399,8 +400,9 @@ function saveStorage(key, value) {
   }
 }
 
-function fmt(usdAmount) {
-  const cur = STORE_CONFIG.currencies[state.currency] || STORE_CONFIG.currencies.USD;
+function fmt(usdAmount, forceCurrency = null) {
+  const code = forceCurrency || state.currency;
+  const cur = STORE_CONFIG.currencies[code] || STORE_CONFIG.currencies.NGN;
   const converted = Math.round(Number(usdAmount) * cur.rate);
   return `${cur.symbol}${converted.toLocaleString()}`;
 }
@@ -482,6 +484,7 @@ const custCountry = document.getElementById('custCountry');
 const custCity = document.getElementById('custCity');
 const custAddress = document.getElementById('custAddress');
 const checkoutFormError = document.getElementById('checkoutFormError');
+const checkoutPolicyNote = document.getElementById('checkoutPolicyNote');
 const reviewItemsList = document.getElementById('reviewItemsList');
 const reviewTotalsBlock = document.getElementById('reviewTotalsBlock');
 const whatsappCheckoutBtn = document.getElementById('whatsappCheckoutBtn');
@@ -1073,11 +1076,19 @@ function renderOrderReview() {
     .join('');
 
   reviewTotalsBlock.innerHTML = `
-    <div class="summary-line"><span>Items (${totalQty})</span><span class="mono-val">${fmt(subtotal)}</span></div>
-    ${discount > 0 ? `<div class="summary-line"><span>Promo (${state.promoCode})</span><span class="mono-val discount-val">-${fmt(discount)}</span></div>` : ''}
-    <div class="summary-line"><span>${STORE_CONFIG.deliveryLabels[state.deliveryZone]}</span><span class="mono-val">${freeDelivery ? 'Complimentary' : fmt(delivery)}</span></div>
-    <div class="summary-line summary-total"><span>Total (${state.currency})</span><span class="mono-val">${fmt(total)}</span></div>
+    <div class="summary-line"><span>Items (${totalQty})</span><span class="mono-val">${fmt(subtotal, 'NGN')}</span></div>
+    ${discount > 0 ? `<div class="summary-line"><span>Promo (${state.promoCode})</span><span class="mono-val discount-val">-${fmt(discount, 'NGN')}</span></div>` : ''}
+    <div class="summary-line"><span>${STORE_CONFIG.deliveryLabels[state.deliveryZone]}</span><span class="mono-val">${freeDelivery ? 'Complimentary' : fmt(delivery, 'NGN')}</span></div>
+    <div class="summary-line summary-total"><span>Checkout Total (NGN)</span><span class="mono-val">${fmt(total, 'NGN')}</span></div>
   `;
+
+  if (checkoutPolicyNote) {
+    if (state.deliveryZone === 'international') {
+      checkoutPolicyNote.innerHTML = `<strong>International Payment Notice:</strong> International payments are currently valid <strong>only via WhatsApp (${STORE_CONFIG.whatsappDisplay})</strong>. Tap below to send your order summary and receive international payment &amp; DHL shipping instructions.`;
+    } else {
+      checkoutPolicyNote.innerHTML = `<strong>Checkout in Naira (&#8358; NGN):</strong> Complete your order directly via WhatsApp Concierge (<strong>${STORE_CONFIG.whatsappDisplay}</strong>) for instant Naira transfer &amp; dispatch confirmation.`;
+    }
+  }
 }
 
 deliveryZoneSelect.addEventListener('change', (e) => {
@@ -1186,10 +1197,11 @@ function validateCheckoutDetails() {
 
 function buildOrderSummaryText() {
   const { totalQty, subtotal, discount, freeDelivery, delivery, total } = calculateTotals();
+  const isIntl = state.deliveryZone === 'international';
   const lines = [
     `Hello ${STORE_CONFIG.brandName}, I would like to place an order.`,
     `Reference: ${state.currentOrderRef || 'AW-ORDER'}`,
-    `Currency: ${state.currency}`,
+    `Checkout Currency: NGN (₦)${isIntl ? ' — International WhatsApp Order' : ''}`,
     '',
     'CUSTOMER & DELIVERY DETAILS',
     `Name: ${custName.value.trim() || 'Not provided'}`,
@@ -1204,15 +1216,19 @@ function buildOrderSummaryText() {
   state.cart.forEach((item, index) => {
     lines.push(`${index + 1}. ${item.name}`);
     lines.push(`   Size: ${item.size} | Colour: ${item.color}`);
-    lines.push(`   Qty: ${item.qty} x ${fmt(item.unitPrice)} = ${fmt(item.unitPrice * item.qty)}`);
+    lines.push(`   Qty: ${item.qty} x ${fmt(item.unitPrice, 'NGN')} = ${fmt(item.unitPrice * item.qty, 'NGN')}`);
     lines.push('');
   });
 
   lines.push(`Total Items: ${totalQty}`);
-  lines.push(`Subtotal: ${fmt(subtotal)}`);
-  if (discount > 0 && state.promoCode) lines.push(`Promo (${state.promoCode}): -${fmt(discount)}`);
-  lines.push(`Delivery (${STORE_CONFIG.deliveryLabels[state.deliveryZone]}): ${freeDelivery ? 'Complimentary' : fmt(delivery)}`);
-  lines.push(`ORDER TOTAL: ${fmt(total)}`);
+  lines.push(`Subtotal: ${fmt(subtotal, 'NGN')}`);
+  if (discount > 0 && state.promoCode) lines.push(`Promo (${state.promoCode}): -${fmt(discount, 'NGN')}`);
+  lines.push(`Delivery (${STORE_CONFIG.deliveryLabels[state.deliveryZone]}): ${freeDelivery ? 'Complimentary' : fmt(delivery, 'NGN')}`);
+  lines.push(`CHECKOUT TOTAL (NGN): ${fmt(total, 'NGN')}`);
+  if (isIntl) {
+    lines.push('');
+    lines.push('International order — please share international payment & DHL dispatch details.');
+  }
   return lines.join('\n');
 }
 

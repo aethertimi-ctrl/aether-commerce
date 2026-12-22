@@ -1089,7 +1089,7 @@ function renderOrderReview() {
     if (state.deliveryZone === 'international') {
       checkoutPolicyNote.innerHTML = `<strong>International Payment Notice:</strong> International payments are currently valid <strong>only via WhatsApp (${STORE_CONFIG.whatsappDisplay})</strong>. Tap below to send your order summary and receive international payment &amp; DHL shipping instructions.`;
     } else {
-      checkoutPolicyNote.innerHTML = `<strong>Paystack Test Mode (&#8358; NGN):</strong> Pay online in Naira via Paystack Test Mode or order directly through WhatsApp Concierge (<strong>${STORE_CONFIG.whatsappDisplay}</strong>).`;
+      checkoutPolicyNote.innerHTML = `<strong>Secure Naira Checkout (&#8358; NGN):</strong> Pay online in Naira via Paystack or order directly through WhatsApp Concierge (<strong>${STORE_CONFIG.whatsappDisplay}</strong>).`;
     }
   }
 
@@ -1364,7 +1364,7 @@ if (paystackCheckoutBtn) {
       setPaymentBanner('failed', `<strong>Unable to Start Paystack:</strong> ${err.message}`);
     } finally {
       paystackCheckoutBtn.disabled = state.cart.length === 0 || state.deliveryZone === 'international';
-      paystackCheckoutBtn.textContent = 'Pay in NGN — Paystack (Test Mode)';
+      paystackCheckoutBtn.textContent = 'Pay in NGN — Paystack';
     }
   });
 }

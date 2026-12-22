@@ -18,7 +18,7 @@ const SNEAKER_SUBS = ['Lifestyle', 'Running', 'Basketball', 'Casual', 'High-top'
 const CLOTHING_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 const SNEAKER_SIZES = ['EU 36', 'EU 37', 'EU 38', 'EU 39', 'EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44', 'EU 45', 'EU 46'];
 
-const PRODUCTS = [
+let PRODUCTS = [
   {
     id: 'aw-low-01',
     sku: 'AW—001',
@@ -1237,8 +1237,62 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+// Load Live Products from Supabase (falls back gracefully to built-in studio archive)
+function mapSupabaseProduct(row, idx) {
+  return {
+    id: row.id,
+    sku: row.sku || `AW—${String(idx + 1).padStart(3, '0')}`,
+    name: row.name,
+    category: row.category,
+    subCategory: row.sub_category || (row.category === 'sneakers' ? 'Low-top' : 'T-shirts'),
+    edits: Array.isArray(row.edits) ? row.edits : [],
+    lookbook: Boolean(row.lookbook),
+    price: Number(row.price) || 0,
+    badge: row.badge || '',
+    badgeType: row.badge_type || '',
+    availability: row.availability || 'in-stock',
+    colors: Array.isArray(row.colors) && row.colors.length ? row.colors : ['Noir'],
+    allSizes: Array.isArray(row.all_sizes) && row.all_sizes.length
+      ? row.all_sizes
+      : (row.category === 'sneakers' ? SNEAKER_SIZES.slice(2, 10) : CLOTHING_SIZES),
+    availableSizes: Array.isArray(row.available_sizes) ? row.available_sizes : [],
+    specs: row.specs || '',
+    images: Array.isArray(row.images) && row.images.length ? row.images : ['./public/brand/studio/aw01-obsidian.jpg'],
+    desc: row.description || '',
+    order: typeof row.sort_order === 'number' ? row.sort_order : idx + 1
+  };
+}
+
+async function syncLiveProductsFromSupabase() {
+  const cfg = window.AETHER_SUPABASE;
+  if (!cfg || !cfg.url || !cfg.publishableKey) return;
+  try {
+    const endpoint = `${cfg.url}/rest/v1/${cfg.table}?select=*&order=sort_order.asc,created_at.desc`;
+    const res = await fetch(endpoint, {
+      headers: {
+        apikey: cfg.publishableKey,
+        Accept: 'application/json'
+      }
+    });
+    if (!res.ok) return;
+    const rows = await res.json();
+    if (Array.isArray(rows) && rows.length > 0) {
+      PRODUCTS = rows.map(mapSupabaseProduct);
+      renderLookbookStack();
+      syncFilterOptions();
+      renderCatalogue();
+    }
+  } catch {
+    // Fallback to built-in studio archive silently
+  }
+}
+
+// Expose built-in starter catalogue for optional 1-click seeding in admin.html
+window.AETHER_DEFAULT_PRODUCTS = PRODUCTS;
+
 // Initialise Flagship
 renderLookbookStack();
 syncFilterOptions();
 renderCatalogue();
 renderCart();
+syncLiveProductsFromSupabase();

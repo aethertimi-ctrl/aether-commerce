@@ -5,9 +5,22 @@
 const STORE_CONFIG = {
   brandName: 'AETHER WEARS',
   whatsappNumber: '2348000000000',
-  currencySymbol: '$',
   freeDeliveryThreshold: 250,
-  deliveryFee: 18,
+  deliveryFees: {
+    local: 6,
+    africa: 18,
+    international: 35
+  },
+  deliveryLabels: {
+    local: 'Local Express (Lagos / Local)',
+    africa: 'Pan-African Courier (DHL Africa)',
+    international: 'International Express (UK / US / EU)'
+  },
+  currencies: {
+    USD: { symbol: '$', rate: 1 },
+    NGN: { symbol: '₦', rate: 1600 },
+    GBP: { symbol: '£', rate: 0.79 }
+  },
   promoCodes: {
     AETHER10: { rate: 0.1, label: '10% off first order' }
   }
@@ -348,6 +361,7 @@ let PRODUCTS = [
 
 const CART_STORAGE_KEY = 'aether_wears_cart_v2';
 const PROMO_STORAGE_KEY = 'aether_wears_promo_v1';
+const CURRENCY_STORAGE_KEY = 'aether_wears_currency_v1';
 
 const state = {
   tab: 'all',
@@ -356,6 +370,8 @@ const state = {
   priceRange: 'all',
   sort: 'featured',
   search: '',
+  currency: loadStorage(CURRENCY_STORAGE_KEY, 'USD'),
+  deliveryZone: 'local',
   cart: loadStorage(CART_STORAGE_KEY, []),
   promoCode: loadStorage(PROMO_STORAGE_KEY, null),
   modalProduct: null,
@@ -383,11 +399,14 @@ function saveStorage(key, value) {
   }
 }
 
-function fmt(amount) {
-  return `${STORE_CONFIG.currencySymbol}${Number(amount).toLocaleString()}`;
+function fmt(usdAmount) {
+  const cur = STORE_CONFIG.currencies[state.currency] || STORE_CONFIG.currencies.USD;
+  const converted = Math.round(Number(usdAmount) * cur.rate);
+  return `${cur.symbol}${converted.toLocaleString()}`;
 }
 
 // DOM Elements
+const currencySelect = document.getElementById('currencySelect');
 const lookbookStack = document.getElementById('lookbookStack');
 const productGrid = document.getElementById('productGrid');
 const emptyCatalogue = document.getElementById('emptyCatalogue');
@@ -456,6 +475,13 @@ const continueShoppingBtn = document.getElementById('continueShoppingBtn');
 const clearCartBtn = document.getElementById('clearCartBtn');
 
 const reviewOrderRef = document.getElementById('reviewOrderRef');
+const deliveryZoneSelect = document.getElementById('deliveryZoneSelect');
+const custName = document.getElementById('custName');
+const custPhone = document.getElementById('custPhone');
+const custCountry = document.getElementById('custCountry');
+const custCity = document.getElementById('custCity');
+const custAddress = document.getElementById('custAddress');
+const checkoutFormError = document.getElementById('checkoutFormError');
 const reviewItemsList = document.getElementById('reviewItemsList');
 const reviewTotalsBlock = document.getElementById('reviewTotalsBlock');
 const whatsappCheckoutBtn = document.getElementById('whatsappCheckoutBtn');
@@ -934,8 +960,10 @@ function calculateTotals() {
   const promoObj = state.promoCode ? STORE_CONFIG.promoCodes[state.promoCode] : null;
   const discount = promoObj ? Math.round(subtotal * promoObj.rate) : 0;
   const discountedSubtotal = Math.max(0, subtotal - discount);
-  const freeDelivery = subtotal === 0 || discountedSubtotal >= STORE_CONFIG.freeDeliveryThreshold;
-  const delivery = subtotal === 0 ? 0 : freeDelivery ? 0 : STORE_CONFIG.deliveryFee;
+  const threshold = Number(STORE_CONFIG.freeDeliveryThreshold) || 0;
+  const freeDelivery = subtotal === 0 || (threshold > 0 && discountedSubtotal >= threshold);
+  const zoneFee = Number(STORE_CONFIG.deliveryFees[state.deliveryZone] ?? STORE_CONFIG.deliveryFees.local) || 0;
+  const delivery = subtotal === 0 ? 0 : freeDelivery ? 0 : zoneFee;
   const total = discountedSubtotal + delivery;
   return { totalQty, subtotal, discount, freeDelivery, delivery, total };
 }
@@ -1013,9 +1041,21 @@ function showBagView(mode) {
   if (isReview) renderOrderReview();
 }
 
+function syncDeliveryZoneOptionLabels() {
+  if (!deliveryZoneSelect) return;
+  Array.from(deliveryZoneSelect.options).forEach((opt) => {
+    const key = opt.value;
+    const fee = STORE_CONFIG.deliveryFees[key] ?? 0;
+    opt.textContent = `${STORE_CONFIG.deliveryLabels[key]} — ${fmt(fee)}`;
+  });
+}
+
 function renderOrderReview() {
+  syncDeliveryZoneOptionLabels();
   const { totalQty, subtotal, discount, freeDelivery, delivery, total } = calculateTotals();
-  state.currentOrderRef = `AW-DEMO-${Math.floor(1000 + Math.random() * 9000)}`;
+  if (!state.currentOrderRef) {
+    state.currentOrderRef = `AW-${Math.floor(100000 + Math.random() * 900000)}`;
+  }
   reviewOrderRef.textContent = state.currentOrderRef;
 
   reviewItemsList.innerHTML = state.cart
@@ -1035,10 +1075,27 @@ function renderOrderReview() {
   reviewTotalsBlock.innerHTML = `
     <div class="summary-line"><span>Items (${totalQty})</span><span class="mono-val">${fmt(subtotal)}</span></div>
     ${discount > 0 ? `<div class="summary-line"><span>Promo (${state.promoCode})</span><span class="mono-val discount-val">-${fmt(discount)}</span></div>` : ''}
-    <div class="summary-line"><span>Delivery</span><span class="mono-val">${freeDelivery ? 'Complimentary' : fmt(delivery)}</span></div>
-    <div class="summary-line summary-total"><span>Total</span><span class="mono-val">${fmt(total)}</span></div>
+    <div class="summary-line"><span>${STORE_CONFIG.deliveryLabels[state.deliveryZone]}</span><span class="mono-val">${freeDelivery ? 'Complimentary' : fmt(delivery)}</span></div>
+    <div class="summary-line summary-total"><span>Total (${state.currency})</span><span class="mono-val">${fmt(total)}</span></div>
   `;
 }
+
+deliveryZoneSelect.addEventListener('change', (e) => {
+  state.deliveryZone = e.target.value;
+  renderCart();
+  renderOrderReview();
+});
+
+currencySelect.value = state.currency;
+currencySelect.addEventListener('change', (e) => {
+  state.currency = e.target.value;
+  saveStorage(CURRENCY_STORAGE_KEY, state.currency);
+  renderLookbookStack();
+  renderCatalogue();
+  renderCart();
+  if (!bagReviewView.hidden) renderOrderReview();
+  if (!productModal.hidden && state.modalProduct) openProductDetail(state.modalProduct.id);
+});
 
 function openBag() {
   state.lastFocusedEl = document.activeElement;
@@ -1116,11 +1173,29 @@ removePromoBtn.addEventListener('click', () => {
 reviewOrderBtn.addEventListener('click', () => { if (state.cart.length) showBagView('review'); });
 backToBagBtn.addEventListener('click', () => showBagView('cart'));
 
+function validateCheckoutDetails() {
+  const ok =
+    custName.value.trim() &&
+    custPhone.value.trim() &&
+    custCountry.value.trim() &&
+    custCity.value.trim() &&
+    custAddress.value.trim();
+  checkoutFormError.hidden = Boolean(ok);
+  return Boolean(ok);
+}
+
 function buildOrderSummaryText() {
   const { totalQty, subtotal, discount, freeDelivery, delivery, total } = calculateTotals();
   const lines = [
     `Hello ${STORE_CONFIG.brandName}, I would like to place an order.`,
-    `Reference: ${state.currentOrderRef || 'AW-DEMO'}`,
+    `Reference: ${state.currentOrderRef || 'AW-ORDER'}`,
+    `Currency: ${state.currency}`,
+    '',
+    'CUSTOMER & DELIVERY DETAILS',
+    `Name: ${custName.value.trim() || 'Not provided'}`,
+    `Phone: ${custPhone.value.trim() || 'Not provided'}`,
+    `Region: ${STORE_CONFIG.deliveryLabels[state.deliveryZone]}`,
+    `Address: ${custAddress.value.trim() || ''}, ${custCity.value.trim() || ''}, ${custCountry.value.trim() || ''}`,
     '',
     'ORDER SUMMARY',
     ''
@@ -1136,13 +1211,14 @@ function buildOrderSummaryText() {
   lines.push(`Total Items: ${totalQty}`);
   lines.push(`Subtotal: ${fmt(subtotal)}`);
   if (discount > 0 && state.promoCode) lines.push(`Promo (${state.promoCode}): -${fmt(discount)}`);
-  lines.push(`Delivery: ${freeDelivery ? 'Complimentary' : fmt(delivery)}`);
+  lines.push(`Delivery (${STORE_CONFIG.deliveryLabels[state.deliveryZone]}): ${freeDelivery ? 'Complimentary' : fmt(delivery)}`);
   lines.push(`ORDER TOTAL: ${fmt(total)}`);
   return lines.join('\n');
 }
 
 whatsappCheckoutBtn.addEventListener('click', () => {
   if (!state.cart.length) return;
+  if (!validateCheckoutDetails()) return;
   const waUrl = `https://wa.me/${STORE_CONFIG.whatsappNumber}?text=${encodeURIComponent(buildOrderSummaryText())}`;
   window.open(waUrl, '_blank', 'noopener,noreferrer');
   showToast('Opening WhatsApp with your formatted order summary.');
@@ -1150,6 +1226,7 @@ whatsappCheckoutBtn.addEventListener('click', () => {
 
 copyOrderBtn.addEventListener('click', async () => {
   if (!state.cart.length) return;
+  if (!validateCheckoutDetails()) return;
   try {
     await navigator.clipboard.writeText(buildOrderSummaryText());
     showToast('Order summary copied to clipboard.');
@@ -1230,6 +1307,38 @@ async function syncLiveProductsFromSupabase() {
   }
 }
 
+async function syncStoreSettingsFromSupabase() {
+  const cfg = window.AETHER_SUPABASE;
+  if (!cfg || !cfg.url || !cfg.publishableKey) return;
+  try {
+    const res = await fetch(`${cfg.url}/rest/v1/store_settings?id=eq.default&select=*`, {
+      headers: { apikey: cfg.publishableKey, Accept: 'application/json' }
+    });
+    if (!res.ok) return;
+    const rows = await res.json();
+    if (!Array.isArray(rows) || !rows.length) return;
+    const s = rows[0];
+    if (s.whatsapp_number) {
+      STORE_CONFIG.whatsappNumber = s.whatsapp_number;
+      if (directWhatsappBtn) {
+        const msg = encodeURIComponent(`Hello ${STORE_CONFIG.brandName}, I would like sizing or availability assistance.`);
+        directWhatsappBtn.href = `https://wa.me/${STORE_CONFIG.whatsappNumber}?text=${msg}`;
+      }
+    }
+    if (s.delivery_local_usd != null) STORE_CONFIG.deliveryFees.local = Number(s.delivery_local_usd);
+    if (s.delivery_africa_usd != null) STORE_CONFIG.deliveryFees.africa = Number(s.delivery_africa_usd);
+    if (s.delivery_intl_usd != null) STORE_CONFIG.deliveryFees.international = Number(s.delivery_intl_usd);
+    if (s.free_delivery_threshold_usd != null) STORE_CONFIG.freeDeliveryThreshold = Number(s.free_delivery_threshold_usd);
+    if (s.rate_ngn != null) STORE_CONFIG.currencies.NGN.rate = Number(s.rate_ngn);
+    if (s.rate_gbp != null) STORE_CONFIG.currencies.GBP.rate = Number(s.rate_gbp);
+    renderLookbookStack();
+    renderCatalogue();
+    renderCart();
+  } catch {
+    // Use default rates & delivery fees silently
+  }
+}
+
 // Expose built-in starter catalogue for optional 1-click seeding in admin.html
 window.AETHER_DEFAULT_PRODUCTS = PRODUCTS;
 
@@ -1238,4 +1347,5 @@ renderLookbookStack();
 syncFilterOptions();
 renderCatalogue();
 renderCart();
+syncStoreSettingsFromSupabase();
 syncLiveProductsFromSupabase();

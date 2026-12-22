@@ -60,6 +60,54 @@
         </div>
       </div>
 
+      <!-- Volatile Delivery Fees, Currency Rates & WhatsApp Settings Panel -->
+      <div class="panel" style="margin-bottom: 24px;">
+        <div class="panel-head">
+          <h3>Delivery Fees, Currency Rates &amp; WhatsApp</h3>
+          <span class="muted-xs">Updates live on storefront immediately</span>
+        </div>
+        <form id="settingsForm" class="stack-form">
+          <div class="three-col">
+            <div class="field">
+              <label for="feeLocalUsd">Local Express Fee (USD)</label>
+              <input type="number" id="feeLocalUsd" step="0.5" min="0" value="6" required />
+            </div>
+            <div class="field">
+              <label for="feeAfricaUsd">Pan-African DHL Fee (USD)</label>
+              <input type="number" id="feeAfricaUsd" step="0.5" min="0" value="18" required />
+            </div>
+            <div class="field">
+              <label for="feeIntlUsd">International DHL Fee (USD)</label>
+              <input type="number" id="feeIntlUsd" step="0.5" min="0" value="35" required />
+            </div>
+          </div>
+          <div class="three-col">
+            <div class="field">
+              <label for="freeThresholdUsd">Free Delivery Over (USD, 0 = off)</label>
+              <input type="number" id="freeThresholdUsd" step="1" min="0" value="250" required />
+            </div>
+            <div class="field">
+              <label for="rateNgn">Exchange Rate: 1 USD &rarr; NGN (&#8358;)</label>
+              <input type="number" id="rateNgn" step="1" min="1" value="1600" required />
+            </div>
+            <div class="field">
+              <label for="rateGbp">Exchange Rate: 1 USD &rarr; GBP (&pound;)</label>
+              <input type="number" id="rateGbp" step="0.01" min="0.1" value="0.79" required />
+            </div>
+          </div>
+          <div class="two-col">
+            <div class="field">
+              <label for="adminWhatsappNumber">WhatsApp Business Number (digits w/ country code)</label>
+              <input type="text" id="adminWhatsappNumber" placeholder="2348012345678" value="2348000000000" required />
+            </div>
+            <div class="field" style="justify-content: flex-end;">
+              <button type="submit" class="btn btn-noir" id="saveSettingsBtn">Save Live Delivery &amp; Rates</button>
+            </div>
+          </div>
+          <p class="form-msg" id="settingsMsg" aria-live="polite"></p>
+        </form>
+      </div>
+
       <div class="dash-grid">
         <!-- Product Editor Form -->
         <div class="panel" id="editorPanel">

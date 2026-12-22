@@ -55,6 +55,16 @@ const adminSearch = document.getElementById('adminSearch');
 const inventoryList = document.getElementById('inventoryList');
 const refreshBtn = document.getElementById('refreshBtn');
 const newProductScrollBtn = document.getElementById('newProductScrollBtn');
+const settingsForm = document.getElementById('settingsForm');
+const feeLocalUsd = document.getElementById('feeLocalUsd');
+const feeAfricaUsd = document.getElementById('feeAfricaUsd');
+const feeIntlUsd = document.getElementById('feeIntlUsd');
+const freeThresholdUsd = document.getElementById('freeThresholdUsd');
+const rateNgn = document.getElementById('rateNgn');
+const rateGbp = document.getElementById('rateGbp');
+const adminWhatsappNumber = document.getElementById('adminWhatsappNumber');
+const saveSettingsBtn = document.getElementById('saveSettingsBtn');
+const settingsMsg = document.getElementById('settingsMsg');
 const toastEl = document.getElementById('toast');
 
 let toastTimer = null;
@@ -449,11 +459,76 @@ inventoryList.addEventListener('click', async (e) => {
   }
 });
 
+// Live Delivery Fees, Exchange Rates & WhatsApp Settings
+async function fetchStoreSettings() {
+  try {
+    const res = await fetch(`${CFG.url}/rest/v1/store_settings?id=eq.default&select=*`, {
+      headers: authHeaders({ Accept: 'application/json' })
+    });
+    if (!res.ok) return;
+    const rows = await res.json();
+    if (!Array.isArray(rows) || !rows.length) return;
+    const s = rows[0];
+    if (s.delivery_local_usd != null) feeLocalUsd.value = s.delivery_local_usd;
+    if (s.delivery_africa_usd != null) feeAfricaUsd.value = s.delivery_africa_usd;
+    if (s.delivery_intl_usd != null) feeIntlUsd.value = s.delivery_intl_usd;
+    if (s.free_delivery_threshold_usd != null) freeThresholdUsd.value = s.free_delivery_threshold_usd;
+    if (s.rate_ngn != null) rateNgn.value = s.rate_ngn;
+    if (s.rate_gbp != null) rateGbp.value = s.rate_gbp;
+    if (s.whatsapp_number) adminWhatsappNumber.value = s.whatsapp_number;
+  } catch {
+    // defaults remain shown
+  }
+}
+
+settingsForm.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  settingsMsg.textContent = '';
+  saveSettingsBtn.disabled = true;
+  saveSettingsBtn.textContent = 'Saving...';
+
+  const payload = {
+    id: 'default',
+    delivery_local_usd: Number(feeLocalUsd.value),
+    delivery_africa_usd: Number(feeAfricaUsd.value),
+    delivery_intl_usd: Number(feeIntlUsd.value),
+    free_delivery_threshold_usd: Number(freeThresholdUsd.value),
+    rate_ngn: Number(rateNgn.value),
+    rate_gbp: Number(rateGbp.value),
+    whatsapp_number: adminWhatsappNumber.value.replace(/[^0-9]/g, '')
+  };
+
+  try {
+    const res = await fetch(`${CFG.url}/rest/v1/store_settings?on_conflict=id`, {
+      method: 'POST',
+      headers: authHeaders({
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=representation'
+      }),
+      body: JSON.stringify(payload)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || `HTTP ${res.status}`);
+    }
+    settingsMsg.textContent = 'Live delivery fees, exchange rates, and WhatsApp number updated.';
+    settingsMsg.className = 'form-msg ok';
+    showToast('Delivery fees & rates saved live.');
+  } catch (err) {
+    settingsMsg.textContent = `Save failed: ${err.message}. Run the store_settings SQL snippet in Supabase first.`;
+    settingsMsg.className = 'form-msg err';
+  } finally {
+    saveSettingsBtn.disabled = false;
+    saveSettingsBtn.textContent = 'Save Live Delivery & Rates';
+  }
+});
+
 function enterDashboard() {
   loginSection.hidden = true;
   dashboardSection.hidden = false;
   signOutBtn.hidden = false;
   syncCategoryControls(true);
+  fetchStoreSettings();
   fetchInventory();
 }
 

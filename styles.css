@@ -128,7 +128,19 @@ button { background: none; border: none; cursor: pointer; }
 .brand-wordmark { height: 18px; width: auto; object-fit: contain; }
 .brand-monogram { display: none; height: 26px; width: auto; object-fit: contain; }
 
-.header-right { display: flex; justify-content: flex-end; align-items: center; }
+.header-right { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+
+.currency-select {
+  padding: 7px 8px;
+  min-height: 40px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xs);
+  background: var(--white);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
 
 .bag-btn {
   display: inline-flex;
@@ -726,7 +738,12 @@ button { background: none; border: none; cursor: pointer; }
 .link-danger { color: var(--oxide); }
 
 .review-head-meta { display: flex; justify-content: space-between; align-items: center; }
-.review-intro { font-size: 0.84rem; color: var(--text-muted); }
+.review-intro { font-size: 0.82rem; color: var(--text-muted); }
+.checkout-form { display: flex; flex-direction: column; gap: 10px; }
+.cf-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cf-field { display: flex; flex-direction: column; gap: 4px; }
+.cf-field label { font-family: var(--font-mono); font-size: 0.6rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-muted); }
+.cf-field input, .cf-field select { width: 100%; padding: 8px 10px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs); background: var(--white); font-size: 0.8rem; }
 .review-items { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 14px 0; }
 .review-line { display: flex; justify-content: space-between; gap: 12px; font-size: 0.82rem; }
 .review-line-meta { font-size: 0.74rem; color: var(--text-muted); }

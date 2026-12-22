@@ -8,7 +8,6 @@
   <meta name="theme-color" content="#181817" />
   <link rel="canonical" href="https://aethertimi-ctrl.github.io/aether-commerce/" />
 
-  <!-- Open Graph & Social Metadata -->
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="AETHER WEARS" />
   <meta property="og:title" content="AETHER WEARS — Issue 04 Archive" />
@@ -42,7 +41,7 @@
 <body>
   <a href="#mainContent" class="skip-link">Skip to main content</a>
 
-  <!-- Minimal Header (Left Wordmark | Center Nav | Right Bag) -->
+  <!-- Minimal Header -->
   <header class="site-header" id="siteHeader">
     <div class="container header-inner">
       <div class="header-left">
@@ -55,7 +54,7 @@
         </button>
         <a href="#mainContent" class="brand-home" aria-label="AETHER WEARS Home">
           <img src="./public/brand/aether-wears-logo-dark-web.png" alt="AETHER WEARS" class="brand-wordmark" width="160" height="20" />
-          <img src="./public/brand/aw-monogram-dark-web.png" alt="AETHER WEARS AW Monogram" class="brand-monogram" width="28" height="28" />
+          <img src="./public/brand/aw-monogram-dark-web.png" alt="AETHER WEARS AW Monogram" class="brand-monogram" width="26" height="26" />
         </a>
       </div>
 
@@ -77,9 +76,9 @@
     </div>
   </header>
 
-  <!-- Mobile Navigation Drawer -->
+  <!-- Mobile & Tablet Navigation Drawer -->
   <div class="mobile-drawer-backdrop" id="mobileDrawer" hidden>
-    <aside class="mobile-drawer" role="dialog" aria-modal="true" aria-label="Mobile Navigation">
+    <aside class="mobile-drawer" role="dialog" aria-modal="true" aria-label="Navigation Menu">
       <div class="mobile-drawer-head">
         <img src="./public/brand/aw-monogram-dark-web.png" alt="AETHER WEARS" class="drawer-monogram" />
         <button class="icon-btn" id="mobileDrawerClose" aria-label="Close navigation" type="button">&times;</button>
@@ -100,7 +99,7 @@
   </div>
 
   <main id="mainContent">
-    <!-- Framed Full-Bleed Dark Studio Hero -->
+    <!-- Framed Full-Bleed Dark Studio Hero (Tightened Single CTA) -->
     <section class="hero-stage" aria-label="Issue 04 Campaign">
       <div class="hero-frame">
         <div class="hero-bg">
@@ -111,19 +110,14 @@
         <div class="hero-overlay-content">
           <div class="hero-kicker-row">
             <img src="./public/brand/aw-monogram-light-web.png" alt="AW" class="hero-monogram" />
-            <span class="hero-eyebrow">ISSUE 04 &mdash; SMALL-BATCH RELEASE</span>
+            <span class="hero-eyebrow">ISSUE 04 &mdash; ARCHIVE</span>
           </div>
           <h1>WEAR YOUR<br />IDENTITY.</h1>
-          <p class="hero-lead">
-            Architectural outerwear, 520 GSM fleece, and sculpted low-top footwear.
-          </p>
-          <div class="hero-cta-row">
-            <a href="#shop" class="hero-cta-primary" data-nav-action="all">
-              <span>Shop Archive</span>
-              <span class="cta-arrow" aria-hidden="true">&rarr;</span>
-            </a>
-            <a href="#lookbook" class="hero-cta-secondary">Look 01</a>
-          </div>
+          <p class="hero-lead">Architectural outerwear, 520 GSM fleece, and sculpted footwear.</p>
+          <a href="#shop" class="hero-cta-primary" data-nav-action="all">
+            <span>Shop Archive</span>
+            <span class="cta-arrow" aria-hidden="true">&rarr;</span>
+          </a>
         </div>
 
         <!-- Bottom 01–04 Index Bar -->
@@ -170,81 +164,65 @@
             <span class="mono-tag">KEY SILHOUETTES</span>
             <h2>Built in Bone &amp; Noir.</h2>
           </div>
-          <div class="lookbook-stack" id="lookbookStack">
-            <!-- Rendered by app.js with 1-click size matrix -->
-          </div>
+          <div class="lookbook-stack" id="lookbookStack"></div>
         </div>
       </div>
     </section>
 
-    <!-- Architectural Department Index Strip (Replaces Generic 4-Card Row) -->
-    <nav class="dept-index" aria-label="Department Quick Filter">
-      <div class="container dept-index-grid">
-        <button type="button" class="dept-link" data-collection="sneakers">
-          <span class="mono-tag">01</span>
-          <strong>Sneakers</strong>
-          <span class="dept-arrow">&rarr;</span>
-        </button>
-        <button type="button" class="dept-link" data-collection="outerwear">
-          <span class="mono-tag">02</span>
-          <strong>Outerwear</strong>
-          <span class="dept-arrow">&rarr;</span>
-        </button>
-        <button type="button" class="dept-link" data-collection="essentials">
-          <span class="mono-tag">03</span>
-          <strong>Essentials</strong>
-          <span class="dept-arrow">&rarr;</span>
-        </button>
-        <button type="button" class="dept-link" data-collection="limited">
-          <span class="mono-tag">04</span>
-          <strong>Limited Drops</strong>
-          <span class="dept-arrow">&rarr;</span>
-        </button>
-      </div>
-    </nav>
-
-    <!-- Full Digital Archive & Discovery -->
+    <!-- Streamlined Archive & Single-Line Editorial Filter Bar -->
     <section class="catalogue-section" id="shop" aria-labelledby="catalogueHeading">
       <div class="container">
-        <div class="catalogue-top">
-          <div class="catalogue-title-group">
+        <div class="archive-head">
+          <div class="archive-title-row">
             <h2 id="catalogueHeading">Archive</h2>
             <span class="result-count" id="resultCount" aria-live="polite">14 pieces</span>
           </div>
+        </div>
 
-          <div class="catalogue-tools">
-            <div class="catalogue-search-wrap">
-              <label for="searchInput" class="sr-only">Search archive</label>
-              <input type="search" id="searchInput" placeholder="Search SKU, silhouette, material..." />
-            </div>
-            <div class="sort-wrap">
-              <label for="sortSelect" class="sr-only">Sort archive</label>
-              <select id="sortSelect" class="filter-select">
-                <option value="featured">Featured</option>
-                <option value="newest">Newest</option>
-                <option value="price-asc">Price &uarr;</option>
-                <option value="price-desc">Price &darr;</option>
-              </select>
-            </div>
-            <button type="button" class="mobile-filter-toggle" id="mobileFilterToggle" aria-expanded="false" aria-controls="filterPanel">
+        <!-- Single-Line Minimalist Toolbar (Desktop, Tablet & Mobile) -->
+        <div class="archive-toolbar">
+          <div class="dept-tabs" id="deptTabs" role="tablist" aria-label="Filter by collection">
+            <button type="button" class="dept-tab active" data-tab="all" role="tab" aria-selected="true">All</button>
+            <button type="button" class="dept-tab" data-tab="sneakers" role="tab" aria-selected="false">Sneakers</button>
+            <button type="button" class="dept-tab" data-tab="outerwear" role="tab" aria-selected="false">Outerwear</button>
+            <button type="button" class="dept-tab" data-tab="essentials" role="tab" aria-selected="false">Essentials</button>
+            <button type="button" class="dept-tab" data-tab="limited" role="tab" aria-selected="false">Limited</button>
+          </div>
+
+          <div class="toolbar-actions">
+            <button type="button" class="toolbar-btn" id="searchToggleBtn" aria-expanded="false" aria-controls="searchRow" aria-label="Toggle search">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <line x1="16.65" y1="16.65" x2="21" y2="21"></line>
+              </svg>
+              <span class="toolbar-btn-text">Search</span>
+            </button>
+
+            <button type="button" class="toolbar-btn" id="filterToggleBtn" aria-expanded="false" aria-controls="filterDrawer">
               <span>Filter</span>
               <span class="filter-active-badge" id="activeFilterCount" hidden>0</span>
             </button>
+
+            <label for="sortSelect" class="sr-only">Sort archive</label>
+            <select id="sortSelect" class="toolbar-select">
+              <option value="featured">Featured</option>
+              <option value="newest">Newest</option>
+              <option value="price-asc">Price &uarr;</option>
+              <option value="price-desc">Price &darr;</option>
+            </select>
           </div>
         </div>
 
-        <!-- Collapsible on Mobile, Crisp Single-Band on Desktop -->
-        <div class="filter-panel" id="filterPanel">
-          <div class="filter-bar">
-            <div class="filter-group">
-              <span class="filter-label">Department</span>
-              <div class="filter-row" id="primaryCategoryBar">
-                <button type="button" class="tab-btn active" data-cat="all">All</button>
-                <button type="button" class="tab-btn" data-cat="clothing">Clothing</button>
-                <button type="button" class="tab-btn" data-cat="sneakers">Sneakers</button>
-              </div>
-            </div>
+        <!-- Quiet Expandable Search Row -->
+        <div class="expandable-row" id="searchRow" hidden>
+          <label for="searchInput" class="sr-only">Search archive</label>
+          <input type="search" id="searchInput" placeholder="Search silhouette, SKU, material..." />
+          <button type="button" class="clear-filters-btn" id="searchClearBtn">Clear</button>
+        </div>
 
+        <!-- Quiet Expandable Filter Tray (Style, Size, Price Only) -->
+        <div class="filter-tray" id="filterDrawer" hidden>
+          <div class="filter-tray-grid">
             <div class="filter-group">
               <label for="subCategorySelect" class="filter-label">Style</label>
               <select id="subCategorySelect" class="filter-select">
@@ -269,53 +247,30 @@
               </select>
             </div>
 
-            <div class="filter-group">
-              <label for="availabilitySelect" class="filter-label">Status</label>
-              <select id="availabilitySelect" class="filter-select">
-                <option value="all">All</option>
-                <option value="in-stock">In Stock</option>
-                <option value="limited">Limited</option>
-              </select>
+            <div class="filter-group filter-reset-col">
+              <button type="button" class="clear-filters-btn" id="clearFiltersBtn">Reset All</button>
             </div>
-          </div>
-
-          <div class="filter-meta-row">
-            <div class="toggle-pills">
-              <button type="button" class="chip-toggle" id="toggleNew" data-flag="newOnly">New In</button>
-              <button type="button" class="chip-toggle" id="toggleLimited" data-flag="limitedOnly">Limited</button>
-              <button type="button" class="chip-toggle" id="toggleBestseller" data-flag="bestsellerOnly">Core</button>
-              <button type="button" class="chip-toggle" id="toggleOuterwear" data-edit="outerwear">Outerwear</button>
-              <button type="button" class="chip-toggle" id="toggleEssentials" data-edit="essentials">Essentials</button>
-            </div>
-
-            <button type="button" class="clear-filters-btn" id="clearFiltersBtn">Reset</button>
           </div>
         </div>
 
-        <!-- Product Grid (With 1-Click Hover Size Matrix) -->
+        <!-- Product Grid -->
         <div class="product-grid" id="productGrid"></div>
 
         <div class="empty-catalogue" id="emptyCatalogue" hidden>
-          <p>No pieces match your current selection.</p>
+          <p>No pieces match your selection.</p>
           <button type="button" class="btn btn-noir" id="emptyResetBtn">Reset Filters</button>
         </div>
-
-        <p class="archive-footnote">
-          Hover any piece to quick-add a size. Studio preview imagery shown until live inventory photography is uploaded.
-        </p>
       </div>
     </section>
   </main>
 
-  <!-- Monumental Flagship Footer (Integrated Private List + Oversized AW Signature) -->
+  <!-- Monumental Flagship Footer -->
   <footer class="site-footer" id="footer">
     <div class="container">
       <div class="footer-top">
         <div class="footer-brand">
           <img src="./public/brand/aether-wears-logo-light-web.png" alt="AETHER WEARS" class="footer-wordmark" />
-          <p class="footer-manifesto">
-            Private drop access &amp; archive notifications.
-          </p>
+          <p class="footer-manifesto">Private drop access &amp; archive notifications.</p>
           <form class="footer-newsletter" id="newsletterForm" novalidate>
             <label for="newsletterEmail" class="sr-only">Email address</label>
             <input type="email" id="newsletterEmail" placeholder="Email for private drops" autocomplete="email" required />
@@ -352,7 +307,7 @@
     </div>
   </footer>
 
-  <!-- Product Quick-View Modal -->
+  <!-- Compact Product Quick-View Modal (No Quantity Clutter) -->
   <div class="modal-backdrop" id="productModal" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-shell">
       <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Close product details">&times;</button>
@@ -392,15 +347,6 @@
           <p class="size-error" id="sizeErrorMsg" role="alert" hidden>Select an available size to continue.</p>
         </div>
 
-        <div class="selector-block qty-row-block">
-          <span class="selector-label-inline">Quantity</span>
-          <div class="qty-control">
-            <button type="button" id="modalQtyDec" aria-label="Decrease quantity">&minus;</button>
-            <span id="modalQtyVal">1</span>
-            <button type="button" id="modalQtyInc" aria-label="Increase quantity">+</button>
-          </div>
-        </div>
-
         <button type="button" class="btn btn-noir btn-full" id="modalAddBtn">Add to Bag</button>
 
         <div class="modal-related" id="modalRelatedWrap">
@@ -411,7 +357,7 @@
     </div>
   </div>
 
-  <!-- Slide-Out Shopping Bag & Order Review Boundary -->
+  <!-- Streamlined Slide-Out Shopping Bag & Order Review -->
   <div class="bag-backdrop" id="bagBackdrop" hidden>
     <aside class="bag-drawer" role="dialog" aria-modal="true" aria-label="AETHER WEARS Shopping Bag">
       <div class="bag-header">
@@ -425,7 +371,6 @@
         <button type="button" class="icon-btn" id="bagCloseBtn" aria-label="Close shopping bag">&times;</button>
       </div>
 
-      <!-- Bag Items View -->
       <div class="bag-view" id="bagCartView">
         <div class="bag-delivery-bar">
           <p id="deliveryNote">Complimentary express delivery over $250.</p>
@@ -435,15 +380,17 @@
         <div class="bag-body" id="bagItemsContainer"></div>
 
         <div class="bag-footer">
-          <form class="promo-form" id="promoForm" novalidate>
-            <label for="promoInput" class="sr-only">Promo code</label>
-            <input type="text" id="promoInput" placeholder="Promo code (AETHER10)" autocomplete="off" />
-            <button type="submit" class="btn btn-outline-noir btn-sm" id="promoApplyBtn">Apply</button>
-          </form>
-          <p class="promo-feedback" id="promoFeedback" aria-live="polite"></p>
+          <div class="promo-disclosure">
+            <button type="button" class="promo-toggle-btn" id="promoToggleBtn" aria-expanded="false" aria-controls="promoForm">+ Add promo code</button>
+            <form class="promo-form" id="promoForm" hidden novalidate>
+              <label for="promoInput" class="sr-only">Promo code</label>
+              <input type="text" id="promoInput" placeholder="Enter code (AETHER10)" autocomplete="off" />
+              <button type="submit" class="btn btn-outline-noir btn-sm" id="promoApplyBtn">Apply</button>
+            </form>
+            <p class="promo-feedback" id="promoFeedback" aria-live="polite"></p>
+          </div>
 
           <div class="bag-summary">
-            <div class="summary-line"><span>Items</span><span class="mono-val" id="summaryQty">0</span></div>
             <div class="summary-line"><span>Subtotal</span><span class="mono-val" id="summarySubtotal">$0</span></div>
             <div class="summary-line" id="summaryDiscountRow" hidden>
               <span>Promo (<span id="appliedPromoLabel">AETHER10</span>) <button type="button" class="inline-remove" id="removePromoBtn">Remove</button></span>
@@ -462,20 +409,19 @@
         </div>
       </div>
 
-      <!-- Honest Checkout Boundary: Order Review -->
       <div class="bag-view" id="bagReviewView" hidden>
         <div class="review-body">
           <div class="review-head-meta">
             <span class="eyebrow">ORDER REVIEW</span>
             <span class="mono-tag" id="reviewOrderRef">AW-DEMO-0000</span>
           </div>
-          <p class="review-intro">Review your itemized summary before dispatching to the AETHER WEARS concierge desk.</p>
+          <p class="review-intro">Review your summary before sending to the AETHER WEARS concierge desk.</p>
 
           <div class="review-items" id="reviewItemsList"></div>
           <div class="review-totals" id="reviewTotalsBlock"></div>
 
           <div class="checkout-boundary-note" role="note">
-            <strong>Demo Checkout Boundary:</strong> No payment is processed on this static storefront. Live card payments require a backend checkout integration (e.g., <strong>Stripe Checkout</strong>, <strong>Paystack</strong>, or <strong>Shopify Storefront API</strong>).
+            <strong>Demo Checkout Boundary:</strong> No payment is processed on this static storefront. Live card payments require a hosted checkout backend (e.g., <strong>Stripe</strong>, <strong>Paystack</strong>, or <strong>Shopify</strong>).
           </div>
         </div>
 

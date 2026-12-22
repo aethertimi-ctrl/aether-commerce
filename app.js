@@ -350,23 +350,17 @@ const CART_STORAGE_KEY = 'aether_wears_cart_v2';
 const PROMO_STORAGE_KEY = 'aether_wears_promo_v1';
 
 const state = {
-  category: 'all',
+  tab: 'all',
   subCategory: 'all',
   size: 'all',
   priceRange: 'all',
-  availability: 'all',
   sort: 'featured',
-  newOnly: false,
-  limitedOnly: false,
-  bestsellerOnly: false,
-  activeEdit: null,
   search: '',
   cart: loadStorage(CART_STORAGE_KEY, []),
   promoCode: loadStorage(PROMO_STORAGE_KEY, null),
   modalProduct: null,
   modalColor: null,
   modalSize: null,
-  modalQty: 1,
   lastFocusedEl: null,
   currentOrderRef: null
 };
@@ -399,15 +393,17 @@ const productGrid = document.getElementById('productGrid');
 const emptyCatalogue = document.getElementById('emptyCatalogue');
 const resultCount = document.getElementById('resultCount');
 const searchInput = document.getElementById('searchInput');
+const searchRow = document.getElementById('searchRow');
+const searchToggleBtn = document.getElementById('searchToggleBtn');
+const searchClearBtn = document.getElementById('searchClearBtn');
 const sortSelect = document.getElementById('sortSelect');
 const subCategorySelect = document.getElementById('subCategorySelect');
 const sizeFilterSelect = document.getElementById('sizeFilterSelect');
 const priceFilterSelect = document.getElementById('priceFilterSelect');
-const availabilitySelect = document.getElementById('availabilitySelect');
 const clearFiltersBtn = document.getElementById('clearFiltersBtn');
 const emptyResetBtn = document.getElementById('emptyResetBtn');
-const mobileFilterToggle = document.getElementById('mobileFilterToggle');
-const filterPanel = document.getElementById('filterPanel');
+const filterToggleBtn = document.getElementById('filterToggleBtn');
+const filterDrawer = document.getElementById('filterDrawer');
 const activeFilterCount = document.getElementById('activeFilterCount');
 
 const mobileMenuBtn = document.getElementById('mobileMenuBtn');
@@ -430,9 +426,6 @@ const selectedColorLabel = document.getElementById('selectedColorLabel');
 const modalSizeOptions = document.getElementById('modalSizeOptions');
 const sizeSystemLabel = document.getElementById('sizeSystemLabel');
 const sizeErrorMsg = document.getElementById('sizeErrorMsg');
-const modalQtyDec = document.getElementById('modalQtyDec');
-const modalQtyInc = document.getElementById('modalQtyInc');
-const modalQtyVal = document.getElementById('modalQtyVal');
 const modalAddBtn = document.getElementById('modalAddBtn');
 const modalRelatedGrid = document.getElementById('modalRelatedGrid');
 
@@ -447,10 +440,10 @@ const bagReviewView = document.getElementById('bagReviewView');
 const bagItemsContainer = document.getElementById('bagItemsContainer');
 const deliveryNote = document.getElementById('deliveryNote');
 const deliveryFill = document.getElementById('deliveryFill');
+const promoToggleBtn = document.getElementById('promoToggleBtn');
 const promoForm = document.getElementById('promoForm');
 const promoInput = document.getElementById('promoInput');
 const promoFeedback = document.getElementById('promoFeedback');
-const summaryQty = document.getElementById('summaryQty');
 const summarySubtotal = document.getElementById('summarySubtotal');
 const summaryDiscountRow = document.getElementById('summaryDiscountRow');
 const appliedPromoLabel = document.getElementById('appliedPromoLabel');
@@ -521,6 +514,12 @@ function buildProductCardHTML(p) {
       </div>
     `;
 
+  const statusNote = isSoldOut
+    ? '<span class="product-status-note sold">Sold Out</span>'
+    : p.availability === 'limited'
+    ? '<span class="product-status-note">Limited</span>'
+    : '';
+
   return `
     <article class="product-card" data-product-id="${p.id}">
       <div class="product-media" data-open-detail="${p.id}">
@@ -529,14 +528,10 @@ function buildProductCardHTML(p) {
         ${p.badge ? `<span class="p-badge ${badgeCls}">${p.badge}</span>` : ''}
         <div class="quick-size-bar">${sizeButtons}</div>
       </div>
-      <div class="product-meta-line">
-        <span>${p.subCategory}</span>
-        <span class="avail-dot ${avail.cls}">${avail.text}</span>
-      </div>
       <button type="button" class="product-title-btn" data-open-detail="${p.id}">${p.name}</button>
       <div class="product-bottom-row">
         <span class="product-price">${fmt(p.price)}</span>
-        <span class="product-sku">${p.sku}</span>
+        ${statusNote}
       </div>
     </article>
   `;
@@ -550,12 +545,14 @@ function renderLookbookStack() {
 
 // Dynamic Filters & Sorting
 function syncFilterOptions() {
-  const subs =
-    state.category === 'clothing'
-      ? CLOTHING_SUBS
-      : state.category === 'sneakers'
-      ? SNEAKER_SUBS
-      : [...CLOTHING_SUBS, ...SNEAKER_SUBS];
+  const isSneakersTab = state.tab === 'sneakers';
+  const isClothingTab = state.tab === 'outerwear' || state.tab === 'essentials';
+
+  const subs = isSneakersTab
+    ? SNEAKER_SUBS
+    : isClothingTab
+    ? CLOTHING_SUBS
+    : [...CLOTHING_SUBS, ...SNEAKER_SUBS];
 
   const prevSub = state.subCategory;
   subCategorySelect.innerHTML =
@@ -563,12 +560,11 @@ function syncFilterOptions() {
   state.subCategory = subs.includes(prevSub) ? prevSub : 'all';
   subCategorySelect.value = state.subCategory;
 
-  const sizes =
-    state.category === 'clothing'
-      ? CLOTHING_SIZES
-      : state.category === 'sneakers'
-      ? SNEAKER_SIZES
-      : [...CLOTHING_SIZES, ...SNEAKER_SIZES];
+  const sizes = isSneakersTab
+    ? SNEAKER_SIZES
+    : isClothingTab
+    ? CLOTHING_SIZES
+    : [...CLOTHING_SIZES, ...SNEAKER_SIZES];
 
   const prevSize = state.size;
   sizeFilterSelect.innerHTML =
@@ -579,22 +575,20 @@ function syncFilterOptions() {
 
 function updateActiveFilterBadge() {
   let count = 0;
-  if (state.category !== 'all') count++;
   if (state.subCategory !== 'all') count++;
   if (state.size !== 'all') count++;
   if (state.priceRange !== 'all') count++;
-  if (state.availability !== 'all') count++;
-  if (state.newOnly) count++;
-  if (state.limitedOnly) count++;
-  if (state.bestsellerOnly) count++;
-  if (state.activeEdit) count++;
   activeFilterCount.textContent = String(count);
   activeFilterCount.hidden = count === 0;
 }
 
 function getFilteredProducts() {
   const list = PRODUCTS.filter((p) => {
-    if (state.category !== 'all' && p.category !== state.category) return false;
+    if (state.tab === 'sneakers' && p.category !== 'sneakers') return false;
+    if (state.tab === 'outerwear' && !p.edits.includes('outerwear')) return false;
+    if (state.tab === 'essentials' && !p.edits.includes('essentials')) return false;
+    if (state.tab === 'limited' && !p.edits.includes('limited')) return false;
+
     if (state.subCategory !== 'all' && p.subCategory !== state.subCategory) return false;
     if (state.size !== 'all' && !p.availableSizes.includes(state.size)) return false;
 
@@ -602,14 +596,6 @@ function getFilteredProducts() {
       const [min, max] = state.priceRange.split('-').map(Number);
       if (p.price < min || p.price > max) return false;
     }
-
-    if (state.availability === 'in-stock' && p.availability === 'sold-out') return false;
-    if (state.availability === 'limited' && p.availability !== 'limited') return false;
-
-    if (state.newOnly && !p.edits.includes('new')) return false;
-    if (state.limitedOnly && !p.edits.includes('limited')) return false;
-    if (state.bestsellerOnly && !p.edits.includes('bestsellers')) return false;
-    if (state.activeEdit && !p.edits.includes(state.activeEdit)) return false;
 
     if (state.search.trim()) {
       const q = state.search.trim().toLowerCase();
@@ -644,58 +630,35 @@ function renderCatalogue() {
 }
 
 function resetAllFilters() {
-  state.category = 'all';
+  state.tab = 'all';
   state.subCategory = 'all';
   state.size = 'all';
   state.priceRange = 'all';
-  state.availability = 'all';
   state.sort = 'featured';
-  state.newOnly = false;
-  state.limitedOnly = false;
-  state.bestsellerOnly = false;
-  state.activeEdit = null;
   state.search = '';
 
   searchInput.value = '';
   sortSelect.value = 'featured';
   priceFilterSelect.value = 'all';
-  availabilitySelect.value = 'all';
-  document.querySelectorAll('#primaryCategoryBar .tab-btn').forEach((b) => {
-    b.classList.toggle('active', b.dataset.cat === 'all');
-  });
-  document.querySelectorAll('.chip-toggle').forEach((c) => c.classList.remove('active'));
-  syncFilterOptions();
-  renderCatalogue();
-}
-
-function applyCategoryTab(cat) {
-  state.category = cat;
-  document.querySelectorAll('#primaryCategoryBar .tab-btn').forEach((b) => {
-    b.classList.toggle('active', b.dataset.cat === cat);
+  document.querySelectorAll('#deptTabs .dept-tab').forEach((b) => {
+    const active = b.dataset.tab === 'all';
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', String(active));
   });
   syncFilterOptions();
   renderCatalogue();
 }
 
-function applyDepartmentOrEdit(key) {
-  resetAllFilters();
-  if (key === 'sneakers' || key === 'clothing') {
-    applyCategoryTab(key);
-  } else if (key === 'limited') {
-    state.limitedOnly = true;
-    document.getElementById('toggleLimited').classList.add('active');
-    renderCatalogue();
-  } else if (key === 'new') {
-    state.newOnly = true;
-    document.getElementById('toggleNew').classList.add('active');
-    renderCatalogue();
-  } else if (key === 'outerwear' || key === 'essentials') {
-    state.activeEdit = key;
-    const chip = document.querySelector(`.chip-toggle[data-edit="${key}"]`);
-    if (chip) chip.classList.add('active');
-    renderCatalogue();
-  }
-  document.getElementById('shop').scrollIntoView({ behavior: 'smooth' });
+function applyTab(tabKey, scrollToShop = false) {
+  state.tab = tabKey;
+  document.querySelectorAll('#deptTabs .dept-tab').forEach((b) => {
+    const active = b.dataset.tab === tabKey;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', String(active));
+  });
+  syncFilterOptions();
+  renderCatalogue();
+  if (scrollToShop) document.getElementById('shop').scrollIntoView({ behavior: 'smooth' });
 }
 
 // Delegated Card Clicks (1-Click Quick Size Add + Open Detail Modal)
@@ -720,44 +683,37 @@ function handleCardContainerClick(e) {
 productGrid.addEventListener('click', handleCardContainerClick);
 lookbookStack.addEventListener('click', handleCardContainerClick);
 
-// Mobile Filter Accordion
-mobileFilterToggle.addEventListener('click', () => {
-  const isOpen = filterPanel.classList.toggle('is-open');
-  mobileFilterToggle.setAttribute('aria-expanded', String(isOpen));
+// Quiet Search & Filter Tray Toggles
+searchToggleBtn.addEventListener('click', () => {
+  const opening = searchRow.hidden;
+  searchRow.hidden = !opening;
+  searchToggleBtn.setAttribute('aria-expanded', String(opening));
+  if (opening) searchInput.focus();
 });
 
-// Filter & Sort Events
-document.querySelectorAll('#primaryCategoryBar .tab-btn').forEach((btn) => {
-  btn.addEventListener('click', () => applyCategoryTab(btn.dataset.cat));
+searchClearBtn.addEventListener('click', () => {
+  searchInput.value = '';
+  state.search = '';
+  renderCatalogue();
+  searchInput.focus();
+});
+
+filterToggleBtn.addEventListener('click', () => {
+  const opening = filterDrawer.hidden;
+  filterDrawer.hidden = !opening;
+  filterToggleBtn.setAttribute('aria-expanded', String(opening));
+});
+
+// Single-Line Dept Tabs & Filter Events
+document.querySelectorAll('#deptTabs .dept-tab').forEach((btn) => {
+  btn.addEventListener('click', () => applyTab(btn.dataset.tab, false));
 });
 
 subCategorySelect.addEventListener('change', (e) => { state.subCategory = e.target.value; renderCatalogue(); });
 sizeFilterSelect.addEventListener('change', (e) => { state.size = e.target.value; renderCatalogue(); });
 priceFilterSelect.addEventListener('change', (e) => { state.priceRange = e.target.value; renderCatalogue(); });
-availabilitySelect.addEventListener('change', (e) => { state.availability = e.target.value; renderCatalogue(); });
 sortSelect.addEventListener('change', (e) => { state.sort = e.target.value; renderCatalogue(); });
 searchInput.addEventListener('input', (e) => { state.search = e.target.value; renderCatalogue(); });
-
-document.querySelectorAll('.chip-toggle[data-flag]').forEach((chip) => {
-  chip.addEventListener('click', () => {
-    const flag = chip.dataset.flag;
-    state[flag] = !state[flag];
-    chip.classList.toggle('active', state[flag]);
-    renderCatalogue();
-  });
-});
-
-document.querySelectorAll('.chip-toggle[data-edit]').forEach((chip) => {
-  chip.addEventListener('click', () => {
-    const edit = chip.dataset.edit;
-    const next = state.activeEdit === edit ? null : edit;
-    state.activeEdit = next;
-    document.querySelectorAll('.chip-toggle[data-edit]').forEach((c) => {
-      c.classList.toggle('active', c.dataset.edit === next);
-    });
-    renderCatalogue();
-  });
-});
 
 clearFiltersBtn.addEventListener('click', resetAllFilters);
 emptyResetBtn.addEventListener('click', resetAllFilters);
@@ -766,12 +722,8 @@ document.querySelectorAll('[data-nav-action]').forEach((el) => {
   el.addEventListener('click', () => {
     const act = el.dataset.navAction;
     if (act === 'all') resetAllFilters();
-    else applyDepartmentOrEdit(act);
+    else applyTab(act, true);
   });
-});
-
-document.querySelectorAll('[data-collection]').forEach((el) => {
-  el.addEventListener('click', () => applyDepartmentOrEdit(el.dataset.collection));
 });
 
 const pillarItems = document.querySelectorAll('.pillar-item');
@@ -781,7 +733,7 @@ pillarItems.forEach((item) => {
   });
   item.addEventListener('click', () => {
     pillarItems.forEach((p) => p.classList.toggle('active', p === item));
-    applyDepartmentOrEdit(item.dataset.pillarAction);
+    applyTab(item.dataset.pillarAction, true);
   });
 });
 
@@ -810,7 +762,7 @@ document.querySelectorAll('[data-mobile-action]').forEach((el) => {
     const act = el.dataset.mobileAction;
     closeMobileDrawer();
     if (act === 'all') resetAllFilters();
-    else applyDepartmentOrEdit(act);
+    else applyTab(act, true);
   });
 });
 
@@ -823,7 +775,6 @@ function openProductDetail(productId) {
   state.modalProduct = product;
   state.modalColor = product.colors[0];
   state.modalSize = null;
-  state.modalQty = 1;
 
   modalMainImg.src = product.images[0];
   modalMainImg.alt = `${product.name} — AETHER WEARS`;
@@ -870,7 +821,6 @@ function openProductDetail(productId) {
     })
     .join('');
 
-  modalQtyVal.textContent = '1';
   const isSoldOut = product.availability === 'sold-out';
   modalAddBtn.disabled = isSoldOut;
   modalAddBtn.textContent = isSoldOut ? 'Sold Out' : 'Add to Bag';
@@ -927,25 +877,13 @@ modalSizeOptions.addEventListener('click', (e) => {
   modalSizeOptions.querySelectorAll('.size-opt').forEach((s) => s.classList.toggle('active', s === btn));
 });
 
-modalQtyDec.addEventListener('click', () => {
-  if (state.modalQty > 1) {
-    state.modalQty -= 1;
-    modalQtyVal.textContent = String(state.modalQty);
-  }
-});
-
-modalQtyInc.addEventListener('click', () => {
-  state.modalQty += 1;
-  modalQtyVal.textContent = String(state.modalQty);
-});
-
 modalAddBtn.addEventListener('click', () => {
   if (!state.modalProduct || state.modalProduct.availability === 'sold-out') return;
   if (!state.modalSize) {
     sizeErrorMsg.hidden = false;
     return;
   }
-  addToCart(state.modalProduct, state.modalSize, state.modalColor, state.modalQty);
+  addToCart(state.modalProduct, state.modalSize, state.modalColor, 1);
   closeProductDetail();
   openBag();
 });
@@ -1039,7 +977,6 @@ function renderCart() {
               <strong class="mono-val">${fmt(item.unitPrice * item.qty)}</strong>
             </div>
             <p class="bag-item-variant">${item.size} &middot; ${item.color}</p>
-            <p class="bag-item-unit">${fmt(item.unitPrice)} each</p>
             <div class="bag-item-controls">
               <div class="mini-qty">
                 <button type="button" data-dec="${item.key}" aria-label="Decrease quantity">&minus;</button>
@@ -1055,7 +992,6 @@ function renderCart() {
       .join('');
   }
 
-  summaryQty.textContent = String(totalQty);
   summarySubtotal.textContent = fmt(subtotal);
   if (discount > 0 && state.promoCode) {
     summaryDiscountRow.hidden = false;
@@ -1139,6 +1075,13 @@ clearCartBtn.addEventListener('click', () => {
   saveStorage(CART_STORAGE_KEY, state.cart);
   renderCart();
   showToast('Bag cleared.');
+});
+
+promoToggleBtn.addEventListener('click', () => {
+  const opening = promoForm.hidden;
+  promoForm.hidden = !opening;
+  promoToggleBtn.setAttribute('aria-expanded', String(opening));
+  if (opening) promoInput.focus();
 });
 
 promoForm.addEventListener('submit', (e) => {

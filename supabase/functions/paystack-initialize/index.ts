@@ -1,6 +1,7 @@
 // Supabase Edge Function: paystack-initialize
-// Creates a pending NGN order in Supabase and initializes a Paystack transaction server-side.
-// Required Supabase Secrets: PAYSTACK_SECRET_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+// Authoritative server-side pricing, inventory validation, country/zone validation,
+// and Paystack NGN initialization. Never trusts browser-supplied prices or totals.
+// Required Secrets: PAYSTACK_SECRET_KEY (sk_test_...), SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -10,6 +11,30 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS'
 };
 
+const AFRICAN_COUNTRIES_EXCL_NIGERIA = new Set([
+  'algeria', 'angola', 'benin', 'botswana', 'burkina faso', 'burundi',
+  'cabo verde', 'cape verde', 'cameroon', 'central african republic', 'chad',
+  'comoros', 'congo', 'democratic republic of the congo', 'cote d\'ivoire',
+  'ivory coast', 'djibouti', 'egypt', 'equatorial guinea', 'eritrea',
+  'eswatini', 'ethiopia', 'gabon', 'gambia', 'ghana', 'guinea',
+  'guinea-bissau', 'kenya', 'lesotho', 'liberia', 'libya', 'madagascar',
+  'malawi', 'mali', 'mauritania', 'mauritius', 'morocco', 'mozambique',
+  'namibia', 'niger', 'rwanda', 'sao tome and principe', 'senegal',
+  'seychelles', 'sierra leone', 'somalia', 'south africa', 'south sudan',
+  'sudan', 'tanzania', 'togo', 'tunisia', 'uganda', 'zambia', 'zimbabwe'
+]);
+
+const PROMO_CODES: Record<string, number> = {
+  AETHER10: 0.1
+};
+
+function jsonResponse(payload: unknown, status = 200) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+  });
+}
+
 function generateReference(isTest: boolean): string {
   const bytes = new Uint8Array(6);
   crypto.getRandomValues(bytes);
@@ -18,17 +43,16 @@ function generateReference(isTest: boolean): string {
   return `AWT-${envPrefix}-${Date.now()}-${hex}`;
 }
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
-  }
+function expectedZoneForCountry(countryRaw: string): 'local' | 'africa' | 'international' {
+  const norm = countryRaw.trim().toLowerCase();
+  if (norm === 'nigeria') return 'local';
+  if (AFRICAN_COUNTRIES_EXCL_NIGERIA.has(norm)) return 'africa';
+  return 'international';
+}
 
-  if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-      status: 405,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-    });
-  }
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (req.method !== 'POST') return jsonResponse({ error: 'Method not allowed' }, 405);
 
   try {
     const paystackSecret = Deno.env.get('PAYSTACK_SECRET_KEY');
@@ -36,10 +60,7 @@ Deno.serve(async (req) => {
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 
     if (!paystackSecret || !supabaseUrl || !serviceRoleKey) {
-      return new Response(
-        JSON.stringify({ error: 'Server payment credentials are not configured.' }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      return jsonResponse({ error: 'Server payment credentials are not configured.' }, 500);
     }
 
     const body = await req.json();
@@ -53,97 +74,190 @@ Deno.serve(async (req) => {
       address,
       items,
       promo_code,
-      subtotal_ngn,
-      discount_ngn,
-      delivery_ngn,
-      total_ngn,
       callback_url
     } = body;
 
-    if (delivery_zone === 'international') {
-      return new Response(
-        JSON.stringify({
-          error: 'International orders are currently processed via WhatsApp Concierge (08139342375) only.'
-        }),
-        { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+    // 1. Validate required customer fields
+    const cleanName = String(customer_name || '').trim();
+    const cleanEmail = String(customer_email || '').trim().toLowerCase();
+    const cleanPhone = String(customer_phone || '').trim();
+    const cleanCountry = String(country || '').trim();
+    const cleanCity = String(city || '').trim();
+    const cleanAddress = String(address || '').trim();
+
+    if (!cleanName || !cleanPhone || !cleanCountry || !cleanCity || !cleanAddress) {
+      return jsonResponse({ error: 'Missing required customer or delivery details.' }, 400);
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return jsonResponse({ error: 'A valid email address is required.' }, 400);
+    }
+    if (!Array.isArray(items) || items.length === 0 || items.length > 50) {
+      return jsonResponse({ error: 'Cart must contain between 1 and 50 line items.' }, 400);
     }
 
-    if (
-      !customer_name ||
-      !customer_email ||
-      !customer_phone ||
-      !country ||
-      !city ||
-      !address ||
-      !Array.isArray(items) ||
-      items.length === 0
-    ) {
-      return new Response(JSON.stringify({ error: 'Missing required customer or cart details.' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+    // 2. Validate country matches delivery zone & enforce International = WhatsApp only
+    const expectedZone = expectedZoneForCountry(cleanCountry);
+    if (expectedZone === 'international' || delivery_zone === 'international') {
+      return jsonResponse({
+        error: 'International orders are currently valid only via WhatsApp Concierge (08139342375).'
+      }, 400);
+    }
+    if (delivery_zone !== expectedZone) {
+      return jsonResponse({
+        error: `Delivery zone "${delivery_zone}" does not match country "${cleanCountry}". Expected "${expectedZone}".`
+      }, 400);
+    }
+
+    // 3. Validate each line item shape & positive integer quantity
+    const requestedItems: Array<{ id: string; size: string; color: string; qty: number }> = [];
+    for (const raw of items) {
+      const id = String(raw?.id || '').trim();
+      const size = String(raw?.size || '').trim();
+      const color = String(raw?.color || '').trim();
+      const qty = Number(raw?.qty);
+      if (!id || !size || !color) {
+        return jsonResponse({ error: 'Each item must include id, size, and color.' }, 400);
+      }
+      if (!Number.isInteger(qty) || qty <= 0 || qty > 50) {
+        return jsonResponse({ error: `Invalid quantity for product "${id}". Must be a positive whole number.` }, 400);
+      }
+      requestedItems.push({ id, size, color, qty });
+    }
+
+    const supabase = createClient(supabaseUrl, serviceRoleKey);
+
+    // 4. Load live products & store_settings from Supabase
+    const uniqueIds = Array.from(new Set(requestedItems.map((i) => i.id)));
+    const [prodRes, settingsRes] = await Promise.all([
+      supabase.from('products').select('id, sku, name, price, availability, colors, available_sizes').in('id', uniqueIds),
+      supabase.from('store_settings').select('*').eq('id', 'default').maybeSingle()
+    ]);
+
+    if (prodRes.error) {
+      return jsonResponse({ error: `Could not load products: ${prodRes.error.message}` }, 500);
+    }
+    if (settingsRes.error) {
+      return jsonResponse({ error: `Could not load store settings: ${settingsRes.error.message}` }, 500);
+    }
+
+    const productMap = new Map((prodRes.data || []).map((p) => [p.id, p]));
+    const s = settingsRes.data || {};
+    const rateNgn = Number(s.rate_ngn ?? 1600);
+    const feeLocalUsd = Number(s.delivery_local_usd ?? 6);
+    const feeAfricaUsd = Number(s.delivery_africa_usd ?? 18);
+    const freeThresholdUsd = Number(s.free_delivery_threshold_usd ?? 250); // 0 = disabled
+
+    if (!Number.isFinite(rateNgn) || rateNgn <= 0) {
+      return jsonResponse({ error: 'Invalid server exchange rate configuration.' }, 500);
+    }
+
+    // 5. Authoritatively validate inventory & compute NGN totals on the server
+    let subtotalNgn = 0;
+    const verifiedItems: Array<Record<string, unknown>> = [];
+
+    for (const reqItem of requestedItems) {
+      const dbProd = productMap.get(reqItem.id);
+      if (!dbProd) {
+        return jsonResponse({ error: `Unknown product ID: ${reqItem.id}` }, 400);
+      }
+      if (dbProd.availability === 'sold-out') {
+        return jsonResponse({ error: `"${dbProd.name}" is currently sold out.` }, 400);
+      }
+      const availSizes: string[] = Array.isArray(dbProd.available_sizes) ? dbProd.available_sizes : [];
+      if (!availSizes.includes(reqItem.size)) {
+        return jsonResponse({ error: `Size "${reqItem.size}" is unavailable for "${dbProd.name}".` }, 400);
+      }
+      const availColors: string[] = Array.isArray(dbProd.colors) ? dbProd.colors : [];
+      if (availColors.length > 0 && !availColors.includes(reqItem.color)) {
+        return jsonResponse({ error: `Colour "${reqItem.color}" is unavailable for "${dbProd.name}".` }, 400);
+      }
+
+      const unitPriceUsd = Number(dbProd.price);
+      if (!Number.isFinite(unitPriceUsd) || unitPriceUsd <= 0) {
+        return jsonResponse({ error: `Invalid server price for "${dbProd.name}".` }, 500);
+      }
+
+      const unitPriceNgn = Math.round(unitPriceUsd * rateNgn);
+      const lineTotalNgn = unitPriceNgn * reqItem.qty;
+      subtotalNgn += lineTotalNgn;
+
+      verifiedItems.push({
+        id: dbProd.id,
+        sku: dbProd.sku,
+        name: dbProd.name,
+        size: reqItem.size,
+        color: reqItem.color,
+        qty: reqItem.qty,
+        unit_price_ngn: unitPriceNgn,
+        line_total_ngn: lineTotalNgn
       });
     }
 
-    const totalNgnInt = Math.round(Number(total_ngn));
-    if (!Number.isFinite(totalNgnInt) || totalNgnInt <= 0) {
-      return new Response(JSON.stringify({ error: 'Invalid NGN order total.' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      });
+    const cleanPromo = promo_code ? String(promo_code).trim().toUpperCase() : null;
+    if (cleanPromo && !(cleanPromo in PROMO_CODES)) {
+      return jsonResponse({ error: `Invalid promo code: ${cleanPromo}` }, 400);
+    }
+
+    const discountRate = cleanPromo ? PROMO_CODES[cleanPromo] : 0;
+    const discountNgn = Math.round(subtotalNgn * discountRate);
+    const discountedSubtotalNgn = Math.max(0, subtotalNgn - discountNgn);
+
+    const freeThresholdNgn = freeThresholdUsd > 0 ? Math.round(freeThresholdUsd * rateNgn) : 0;
+    const isFreeDelivery = freeThresholdNgn > 0 && discountedSubtotalNgn >= freeThresholdNgn;
+    const zoneFeeUsd = expectedZone === 'local' ? feeLocalUsd : feeAfricaUsd;
+    const deliveryNgn = isFreeDelivery ? 0 : Math.round(zoneFeeUsd * rateNgn);
+
+    const totalNgn = discountedSubtotalNgn + deliveryNgn;
+    if (totalNgn <= 0) {
+      return jsonResponse({ error: 'Calculated order total must be greater than zero.' }, 400);
     }
 
     const isTestMode = paystackSecret.startsWith('sk_test_');
     const reference = generateReference(isTestMode);
-    const amountKobo = totalNgnInt * 100;
+    const amountKobo = totalNgn * 100;
 
-    const supabase = createClient(supabaseUrl, serviceRoleKey);
-
-    // 1. Persist pending order BEFORE initializing Paystack
+    // 6. Store pending order with strictly server-calculated values
     const { error: insertError } = await supabase.from('orders').insert({
       reference,
       environment: isTestMode ? 'test' : 'live',
       currency: 'NGN',
-      customer_name: String(customer_name).trim(),
-      customer_email: String(customer_email).trim().toLowerCase(),
-      customer_phone: String(customer_phone).trim(),
-      delivery_zone,
-      country: String(country).trim(),
-      city: String(city).trim(),
-      address: String(address).trim(),
-      items,
-      promo_code: promo_code || null,
-      subtotal_ngn: Math.round(Number(subtotal_ngn) || totalNgnInt),
-      discount_ngn: Math.round(Number(discount_ngn) || 0),
-      delivery_ngn: Math.round(Number(delivery_ngn) || 0),
-      total_ngn: totalNgnInt,
+      customer_name: cleanName,
+      customer_email: cleanEmail,
+      customer_phone: cleanPhone,
+      delivery_zone: expectedZone,
+      country: cleanCountry,
+      city: cleanCity,
+      address: cleanAddress,
+      items: verifiedItems,
+      promo_code: cleanPromo,
+      subtotal_ngn: subtotalNgn,
+      discount_ngn: discountNgn,
+      delivery_ngn: deliveryNgn,
+      total_ngn: totalNgn,
       amount_kobo: amountKobo,
       payment_status: 'pending'
     });
 
     if (insertError) {
-      return new Response(JSON.stringify({ error: `Could not create pending order: ${insertError.message}` }), {
-        status: 500,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      });
+      return jsonResponse({ error: `Could not create pending order: ${insertError.message}` }, 500);
     }
 
-    // 2. Initialize Paystack transaction (NGN only)
+    // 7. Initialize Paystack transaction (NGN only)
     const paystackPayload: Record<string, unknown> = {
-      email: String(customer_email).trim().toLowerCase(),
+      email: cleanEmail,
       amount: amountKobo,
       currency: 'NGN',
       reference,
       metadata: {
         merchant: 'Aether Timi / AETHER WEARS',
-        customer_name: String(customer_name).trim(),
-        customer_phone: String(customer_phone).trim(),
-        delivery_zone,
-        item_count: items.length
+        customer_name: cleanName,
+        customer_phone: cleanPhone,
+        delivery_zone: expectedZone,
+        country: cleanCountry,
+        item_count: verifiedItems.length
       }
     };
-
-    if (callback_url) {
+    if (callback_url && typeof callback_url === 'string' && /^https?:\/\//i.test(callback_url)) {
       paystackPayload.callback_url = callback_url;
     }
 
@@ -157,34 +271,29 @@ Deno.serve(async (req) => {
     });
 
     const psData = await psRes.json();
-
     if (!psRes.ok || !psData.status || !psData.data?.access_code) {
       await supabase
         .from('orders')
         .update({ payment_status: 'failed', paystack_status: 'init_failed', updated_at: new Date().toISOString() })
         .eq('reference', reference);
 
-      return new Response(
-        JSON.stringify({ error: psData.message || 'Paystack initialization failed.' }),
-        { status: 502, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      return jsonResponse({ error: psData.message || 'Paystack initialization failed.' }, 502);
     }
 
-    return new Response(
-      JSON.stringify({
-        reference,
-        access_code: psData.data.access_code,
-        authorization_url: psData.data.authorization_url,
-        mode: isTestMode ? 'test' : 'live',
-        currency: 'NGN',
-        amount_ngn: totalNgnInt
-      }),
-      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({
+      reference,
+      access_code: psData.data.access_code,
+      authorization_url: psData.data.authorization_url,
+      mode: isTestMode ? 'test' : 'live',
+      currency: 'NGN',
+      subtotal_ngn: subtotalNgn,
+      discount_ngn: discountNgn,
+      delivery_ngn: deliveryNgn,
+      total_ngn: totalNgn,
+      delivery_zone: expectedZone,
+      items: verifiedItems
+    }, 200);
   } catch (err) {
-    return new Response(
-      JSON.stringify({ error: err instanceof Error ? err.message : 'Unexpected server error.' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ error: err instanceof Error ? err.message : 'Unexpected server error.' }, 500);
   }
 });

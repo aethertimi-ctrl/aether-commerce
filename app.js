@@ -1,21 +1,27 @@
 /* ==========================================================================
-   AETHER WEARS — Flagship Storefront Logic, 1-Click Size Matrix & Order Review
+   AETHER WEARS — Hardened Storefront Logic
+   - Zero XSS: strict HTML escaping, URL sanitization, textContent banners
+   - Live Supabase inventory only (no fake sample fallback on customer site)
+   - Bag price & availability sync against live products
+   - Country-to-delivery-zone validation (Local=Nigeria, Africa, International=WhatsApp)
+   - Server-authoritative Paystack NGN Test Mode checkout + server total preview
+   - Real Supabase newsletter_subscribers storage with duplicate handling
    ========================================================================== */
 
 const STORE_CONFIG = {
   brandName: 'AETHER WEARS',
   whatsappNumber: '2348139342375',
   whatsappDisplay: '08139342375',
-  freeDeliveryThreshold: 250,
+  freeDeliveryThreshold: 250, // 0 = disabled
   deliveryFees: {
     local: 6,
     africa: 18,
     international: 35
   },
   deliveryLabels: {
-    local: 'Local Express (Lagos / Local)',
+    local: 'Local Express (Nigeria)',
     africa: 'Pan-African Courier (DHL Africa)',
-    international: 'International Express (UK / US / EU)'
+    international: 'International Express (WhatsApp Only)'
   },
   currencies: {
     USD: { symbol: '$', rate: 1 },
@@ -32,339 +38,63 @@ const SNEAKER_SUBS = ['Lifestyle', 'Running', 'Basketball', 'Casual', 'High-top'
 const CLOTHING_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 const SNEAKER_SIZES = ['EU 36', 'EU 37', 'EU 38', 'EU 39', 'EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44', 'EU 45', 'EU 46'];
 
-let PRODUCTS = [
-  {
-    id: 'aw-low-01',
-    sku: 'AW—001',
-    name: 'AW-01 Obsidian Low-Top',
-    category: 'sneakers',
-    subCategory: 'Low-top',
-    edits: ['new', 'sneakers', 'limited', 'bestsellers'],
-    lookbook: true,
-    price: 320,
-    badge: 'LOT 04',
-    badgeType: 'oxide',
-    availability: 'in-stock',
-    colors: ['Noir / Bone', 'Triple Bone', 'Stone Grey'],
-    allSizes: ['EU 38', 'EU 39', 'EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44', 'EU 45'],
-    availableSizes: ['EU 39', 'EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44'],
-    specs: 'ITALIAN MATTE CALFSKIN · BONE CUPSOLE · WAXED LACES',
-    images: [
-      './public/brand/studio/aw01-obsidian.jpg',
-      './public/brand/studio/lookbook-01.jpg',
-      './public/brand/studio/runner-bone.jpg'
-    ],
-    desc: 'Architectural low-top crafted with matte obsidian calfskin, sculpted bone cupsole, and tonal waxed laces.',
-    order: 1
-  },
-  {
-    id: 'aw-hoodie-02',
-    sku: 'AW—002',
-    name: 'Heavyweight Boxy Hoodie',
-    category: 'clothing',
-    subCategory: 'Hoodies',
-    edits: ['new', 'essentials', 'bestsellers'],
-    lookbook: true,
-    price: 185,
-    badge: '520 GSM',
-    badgeType: 'noir',
-    availability: 'in-stock',
-    colors: ['Washed Noir', 'Bone', 'Oxide Wash'],
-    allSizes: CLOTHING_SIZES,
-    availableSizes: ['S', 'M', 'L', 'XL'],
-    specs: '520 GSM ORGANIC FLEECE · DROPPED SHOULDER · DOUBLE HOOD',
-    images: [
-      './public/brand/studio/hoodie-noir.jpg',
-      './public/brand/aether-hero-campaign.jpg',
-      './public/brand/studio/lookbook-01.jpg'
-    ],
-    desc: 'Structured 520 GSM brushed organic fleece hoodie cut in a cropped boxy silhouette with double-lined hood.',
-    order: 2
-  },
-  {
-    id: 'aw-runner-03',
-    sku: 'AW—003',
-    name: 'Aether Bone Runner',
-    category: 'sneakers',
-    subCategory: 'Running',
-    edits: ['new', 'sneakers', 'limited'],
-    lookbook: true,
-    price: 295,
-    badge: 'LIMITED',
-    badgeType: 'oxide',
-    availability: 'limited',
-    colors: ['Bone / Stone / Oxide', 'Noir Carbon'],
-    allSizes: ['EU 37', 'EU 38', 'EU 39', 'EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44'],
-    availableSizes: ['EU 40', 'EU 41', 'EU 43'],
-    specs: 'BALLISTIC MESH · STONE SUEDE · OXIDE HEEL TAB',
-    images: [
-      './public/brand/studio/runner-bone.jpg',
-      './public/brand/studio/aw01-obsidian.jpg',
-      './public/brand/studio/lookbook-01.jpg'
-    ],
-    desc: 'Contemporary technical runner pairing warm bone mesh, stone suede overlays, and a signature oxide heel tab.',
-    order: 3
-  },
-  {
-    id: 'aw-jacket-04',
-    sku: 'AW—004',
-    name: 'Cropped Technical Bomber Jacket',
-    category: 'clothing',
-    subCategory: 'Jackets',
-    edits: ['new', 'outerwear', 'limited'],
-    price: 360,
-    badge: 'NEW',
-    badgeType: 'oxide',
-    availability: 'in-stock',
-    colors: ['Noir', 'Stone'],
-    allSizes: CLOTHING_SIZES,
-    availableSizes: ['S', 'M', 'L', 'XL', 'XXL'],
-    specs: 'JAPANESE NYLON TWILL · MATTE TWO-WAY ZIP · WATER REPELLENT',
-    images: [
-      './public/brand/studio/bomber-noir.jpg',
-      './public/brand/studio/lookbook-01.jpg',
-      './public/brand/studio/tracksuit-noir.jpg'
-    ],
-    desc: 'Water-repellent Japanese nylon twill jacket with articulated sleeves, matte two-way zip, and concealed welt pockets.',
-    order: 4
-  },
-  {
-    id: 'aw-tee-05',
-    sku: 'AW—005',
-    name: 'AW Monogram Heavyweight T-Shirt',
-    category: 'clothing',
-    subCategory: 'T-shirts',
-    edits: ['essentials', 'bestsellers'],
-    price: 85,
-    badge: '310 GSM',
-    badgeType: 'noir',
-    availability: 'in-stock',
-    colors: ['Bone', 'Noir', 'Oxide'],
-    allSizes: CLOTHING_SIZES,
-    availableSizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
-    specs: '310 GSM COMBED COTTON · MOCK COLLAR · WOVEN AW LABEL',
-    images: [
-      './public/brand/studio/tee-bone.jpg',
-      './public/brand/studio/crewneck-bone.jpg',
-      './public/brand/studio/hoodie-noir.jpg'
-    ],
-    desc: '310 GSM combed cotton jersey T-shirt with structured mock rib collar and tonal AW monogram woven detail.',
-    order: 5
-  },
-  {
-    id: 'aw-court-06',
-    sku: 'AW—006',
-    name: 'Aether Court High-Top',
-    category: 'sneakers',
-    subCategory: 'High-top',
-    edits: ['sneakers', 'bestsellers'],
-    price: 345,
-    badge: 'CORE',
-    badgeType: 'noir',
-    availability: 'in-stock',
-    colors: ['Noir / White', 'Bone / Oxide'],
-    allSizes: ['EU 39', 'EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44', 'EU 45', 'EU 46'],
-    availableSizes: ['EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44', 'EU 45'],
-    specs: 'FULL-GRAIN LEATHER · PADDED COLLAR · STITCHED CUPSOLE',
-    images: [
-      './public/brand/studio/court-high.jpg',
-      './public/brand/studio/aw01-obsidian.jpg',
-      './public/brand/studio/bball-oxide.jpg'
-    ],
-    desc: 'Heritage basketball proportions refined through full-grain leather panels and a padded architectural ankle collar.',
-    order: 6
-  },
-  {
-    id: 'aw-trouser-07',
-    sku: 'AW—007',
-    name: 'Tailored Wide-Leg Cargo Trousers',
-    category: 'clothing',
-    subCategory: 'Trousers',
-    edits: ['new', 'outerwear'],
-    price: 215,
-    badge: 'NEW',
-    badgeType: 'oxide',
-    availability: 'in-stock',
-    colors: ['Slate', 'Noir'],
-    allSizes: CLOTHING_SIZES,
-    availableSizes: ['XS', 'S', 'M', 'L', 'XL'],
-    specs: 'COTTON-NYLON RIPSTOP · CONCEALED POCKETS · CINCH HEMS',
-    images: [
-      './public/brand/studio/cargo-slate.jpg',
-      './public/brand/studio/lookbook-01.jpg',
-      './public/brand/studio/jeans-charcoal.jpg'
-    ],
-    desc: 'Relaxed wide-leg ripstop utility trousers with concealed bellow pockets and adjustable drawcord hems.',
-    order: 7
-  },
-  {
-    id: 'aw-lifestyle-08',
-    sku: 'AW—008',
-    name: 'Studio Monochrome Lifestyle Sneaker',
-    category: 'sneakers',
-    subCategory: 'Lifestyle',
-    edits: ['sneakers'],
-    price: 260,
-    badge: '',
-    badgeType: '',
-    availability: 'in-stock',
-    colors: ['Pure Bone', 'Warm Stone'],
-    allSizes: ['EU 36', 'EU 37', 'EU 38', 'EU 39', 'EU 40', 'EU 41', 'EU 42', 'EU 43'],
-    availableSizes: ['EU 36', 'EU 37', 'EU 38', 'EU 39', 'EU 40', 'EU 41'],
-    specs: 'ITALIAN NUBUCK · TONAL STITCHING · CALFSKIN FOOTBED',
-    images: [
-      './public/brand/studio/lifestyle-bone.jpg',
-      './public/brand/studio/runner-bone.jpg',
-      './public/brand/studio/aw01-obsidian.jpg'
-    ],
-    desc: 'Minimalist everyday lifestyle sneaker built with supple nubuck leather and a cushioned leather footbed.',
-    order: 8
-  },
-  {
-    id: 'aw-sweatshirt-09',
-    sku: 'AW—009',
-    name: 'Architectural Crewneck Sweatshirt',
-    category: 'clothing',
-    subCategory: 'Sweatshirts',
-    edits: ['essentials'],
-    price: 155,
-    badge: '',
-    badgeType: '',
-    availability: 'in-stock',
-    colors: ['Bone', 'Noir'],
-    allSizes: CLOTHING_SIZES,
-    availableSizes: ['XS', 'S', 'M', 'L', 'XL'],
-    specs: '480 GSM LOOPBACK COTTON · REINFORCED RIBS · FLATLOCK SEAMS',
-    images: [
-      './public/brand/studio/crewneck-bone.jpg',
-      './public/brand/studio/hoodie-noir.jpg',
-      './public/brand/studio/tee-bone.jpg'
-    ],
-    desc: 'Heavyweight loopback cotton crewneck finished with reinforced rib cuffs and clean minimal seaming.',
-    order: 9
-  },
-  {
-    id: 'aw-bball-10',
-    sku: 'AW—010',
-    name: 'AW-09 Oxide Basketball Sneaker',
-    category: 'sneakers',
-    subCategory: 'Basketball',
-    edits: ['new', 'sneakers', 'limited'],
-    price: 390,
-    badge: 'LIMITED',
-    badgeType: 'oxide',
-    availability: 'limited',
-    colors: ['Oxide / Noir', 'Bone / Noir'],
-    allSizes: ['EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44', 'EU 45', 'EU 46'],
-    availableSizes: ['EU 42', 'EU 43', 'EU 44'],
-    specs: 'SCULPTED MIDSOLE · COURT TRACTION · OXIDE ACCENT',
-    images: [
-      './public/brand/studio/bball-oxide.jpg',
-      './public/brand/studio/court-high.jpg',
-      './public/brand/studio/aw01-obsidian.jpg'
-    ],
-    desc: 'Court-ready silhouette featuring sculpted midsole sidewalls, multi-directional traction, and signature Oxide accents.',
-    order: 10
-  },
-  {
-    id: 'aw-jeans-11',
-    sku: 'AW—011',
-    name: 'Washed Selvedge Straight Jeans',
-    category: 'clothing',
-    subCategory: 'Jeans',
-    edits: ['essentials', 'bestsellers'],
-    price: 230,
-    badge: '',
-    badgeType: '',
-    availability: 'in-stock',
-    colors: ['Charcoal Wash', 'Vintage Indigo'],
-    allSizes: CLOTHING_SIZES,
-    availableSizes: ['S', 'M', 'L', 'XL'],
-    specs: '14OZ JAPANESE SELVEDGE · STRAIGHT LEG · MATTE HARDWARE',
-    images: [
-      './public/brand/studio/jeans-charcoal.jpg',
-      './public/brand/studio/cargo-slate.jpg',
-      './public/brand/studio/lookbook-01.jpg'
-    ],
-    desc: '14oz Japanese selvedge denim cut with a relaxed straight leg, matte hardware, and subtle enzyme stone wash.',
-    order: 11
-  },
-  {
-    id: 'aw-tracksuit-12',
-    sku: 'AW—012',
-    name: 'Nylon Studio Tracksuit Set',
-    category: 'clothing',
-    subCategory: 'Tracksuits',
-    edits: ['new', 'outerwear', 'limited'],
-    price: 310,
-    badge: 'LIMITED',
-    badgeType: 'oxide',
-    availability: 'limited',
-    colors: ['Noir / Stone Piping', 'Bone'],
-    allSizes: CLOTHING_SIZES,
-    availableSizes: ['S', 'M', 'L'],
-    specs: 'CRINKLED TECHNICAL NYLON · MESH LINING · ZIPPED ANKLES',
-    images: [
-      './public/brand/studio/tracksuit-noir.jpg',
-      './public/brand/studio/bomber-noir.jpg',
-      './public/brand/studio/lookbook-01.jpg'
-    ],
-    desc: 'Two-piece crinkled technical nylon tracksuit with mesh ventilation and zipped ankle cuffs.',
-    order: 12
-  },
-  {
-    id: 'aw-shorts-13',
-    sku: 'AW—013',
-    name: 'Heavy French Terry Studio Shorts',
-    category: 'clothing',
-    subCategory: 'Shorts',
-    edits: ['essentials'],
-    price: 110,
-    badge: '',
-    badgeType: '',
-    availability: 'in-stock',
-    colors: ['Noir', 'Bone', 'Stone'],
-    allSizes: CLOTHING_SIZES,
-    availableSizes: ['XS', 'S', 'M', 'L', 'XL'],
-    specs: '460 GSM COTTON TERRY · DEEP WELT POCKETS · MATTE TIPS',
-    images: [
-      './public/brand/studio/shorts-noir.jpg',
-      './public/brand/studio/hoodie-noir.jpg',
-      './public/brand/studio/tee-bone.jpg'
-    ],
-    desc: 'Above-the-knee 460 GSM cotton terry shorts featuring deep welt pockets and elongated matte-tipped drawstrings.',
-    order: 13
-  },
-  {
-    id: 'aw-casual-14',
-    sku: 'AW—014',
-    name: 'Archive Suede Casual Sneaker',
-    category: 'sneakers',
-    subCategory: 'Casual',
-    edits: ['sneakers'],
-    price: 275,
-    badge: 'SOLD OUT',
-    badgeType: 'stone',
-    availability: 'sold-out',
-    colors: ['Warm Stone'],
-    allSizes: ['EU 37', 'EU 38', 'EU 39', 'EU 40', 'EU 41', 'EU 42'],
-    availableSizes: [],
-    specs: 'ITALIAN SUEDE · VULCANIZED SOLE · ARCHIVE RUN',
-    images: [
-      './public/brand/studio/lifestyle-bone.jpg',
-      './public/brand/studio/aw01-obsidian.jpg',
-      './public/brand/studio/runner-bone.jpg'
-    ],
-    desc: 'Low-profile Italian suede casual footwear with gum-toned outsole. Archive run currently sold out.',
-    order: 14
-  }
-];
+const COUNTRY_GROUPS = {
+  local: ['Nigeria'],
+  africa: [
+    'Algeria', 'Angola', 'Benin', 'Botswana', 'Burkina Faso', 'Burundi',
+    'Cabo Verde', 'Cameroon', 'Central African Republic', 'Chad', 'Comoros',
+    'Congo', 'Democratic Republic of the Congo', "Cote d'Ivoire", 'Djibouti',
+    'Egypt', 'Equatorial Guinea', 'Eritrea', 'Eswatini', 'Ethiopia', 'Gabon',
+    'Gambia', 'Ghana', 'Guinea', 'Guinea-Bissau', 'Kenya', 'Lesotho', 'Liberia',
+    'Libya', 'Madagascar', 'Malawi', 'Mali', 'Mauritania', 'Mauritius',
+    'Morocco', 'Mozambique', 'Namibia', 'Niger', 'Rwanda',
+    'Sao Tome and Principe', 'Senegal', 'Seychelles', 'Sierra Leone',
+    'Somalia', 'South Africa', 'South Sudan', 'Sudan', 'Tanzania', 'Togo',
+    'Tunisia', 'Uganda', 'Zambia', 'Zimbabwe'
+  ],
+  international: [
+    'United Kingdom', 'United States', 'Canada', 'France', 'Germany',
+    'Italy', 'Netherlands', 'Spain', 'United Arab Emirates', 'Australia',
+    'Japan', 'Other International'
+  ]
+};
 
+const REF_PATTERN = /^AWT-(TEST|LIVE)-\d{10,16}-[A-F0-9]{12}$/;
 const CART_STORAGE_KEY = 'aether_wears_cart_v2';
 const PROMO_STORAGE_KEY = 'aether_wears_promo_v1';
 const CURRENCY_STORAGE_KEY = 'aether_wears_currency_v1';
 
+// Security Helpers: Strict HTML Escaping & URL Sanitization
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sanitizeUrl(url, fallback = './public/brand/studio/aw01-obsidian.jpg') {
+  const raw = String(url ?? '').trim();
+  if (!raw) return fallback;
+  if (/^(\.\/|\/|https?:\/\/)/i.test(raw)) {
+    return escapeHtml(raw);
+  }
+  return fallback;
+}
+
+function expectedZoneForCountry(country) {
+  const norm = String(country || '').trim().toLowerCase();
+  if (norm === 'nigeria') return 'local';
+  if (COUNTRY_GROUPS.africa.some((c) => c.toLowerCase() === norm)) return 'africa';
+  return 'international';
+}
+
+let PRODUCTS = [];
+
 const state = {
+  inventoryStatus: 'loading', // 'loading' | 'ready' | 'empty' | 'error'
+  inventoryError: '',
   tab: 'all',
   subCategory: 'all',
   size: 'all',
@@ -379,7 +109,8 @@ const state = {
   modalColor: null,
   modalSize: null,
   lastFocusedEl: null,
-  currentOrderRef: null
+  currentOrderRef: null,
+  pendingPaystackSession: null
 };
 
 function loadStorage(key, fallback) {
@@ -396,7 +127,7 @@ function saveStorage(key, value) {
     if (value === null) localStorage.removeItem(key);
     else localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // ignore
+    // ignore storage errors
   }
 }
 
@@ -407,11 +138,16 @@ function fmt(usdAmount, forceCurrency = null) {
   return `${cur.symbol}${converted.toLocaleString()}`;
 }
 
+function fmtNgn(ngnAmount) {
+  return `₦${Math.round(Number(ngnAmount) || 0).toLocaleString()}`;
+}
+
 // DOM Elements
 const currencySelect = document.getElementById('currencySelect');
 const lookbookStack = document.getElementById('lookbookStack');
 const productGrid = document.getElementById('productGrid');
 const emptyCatalogue = document.getElementById('emptyCatalogue');
+const emptyCatalogueMsg = document.getElementById('emptyCatalogueMsg');
 const resultCount = document.getElementById('resultCount');
 const searchInput = document.getElementById('searchInput');
 const searchRow = document.getElementById('searchRow');
@@ -487,6 +223,10 @@ const custAddress = document.getElementById('custAddress');
 const checkoutFormError = document.getElementById('checkoutFormError');
 const checkoutPolicyNote = document.getElementById('checkoutPolicyNote');
 const paymentStatusBanner = document.getElementById('paymentStatusBanner');
+const serverConfirmBox = document.getElementById('serverConfirmBox');
+const serverConfirmText = document.getElementById('serverConfirmText');
+const confirmOpenPaystackBtn = document.getElementById('confirmOpenPaystackBtn');
+const cancelServerConfirmBtn = document.getElementById('cancelServerConfirmBtn');
 const paystackCheckoutBtn = document.getElementById('paystackCheckoutBtn');
 const reviewItemsList = document.getElementById('reviewItemsList');
 const reviewTotalsBlock = document.getElementById('reviewTotalsBlock');
@@ -503,12 +243,12 @@ const toastEl = document.getElementById('toast');
 
 let toastTimer = null;
 function showToast(msg) {
-  toastEl.textContent = msg;
+  toastEl.textContent = String(msg);
   toastEl.hidden = false;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     toastEl.hidden = true;
-  }, 2600);
+  }, 3200);
 }
 
 if (directWhatsappBtn) {
@@ -516,31 +256,80 @@ if (directWhatsappBtn) {
   directWhatsappBtn.href = `https://wa.me/${STORE_CONFIG.whatsappNumber}?text=${helloMsg}`;
 }
 
+// Populate Country Dropdown with Local / Africa / International groups
+function populateCountryDropdown() {
+  if (!custCountry) return;
+  const buildGroup = (label, list) =>
+    `<optgroup label="${escapeHtml(label)}">${list
+      .map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`)
+      .join('')}</optgroup>`;
+
+  custCountry.innerHTML =
+    buildGroup('Local (Nigeria)', COUNTRY_GROUPS.local) +
+    buildGroup('Africa (DHL Africa)', COUNTRY_GROUPS.africa) +
+    buildGroup('International (WhatsApp Only)', COUNTRY_GROUPS.international);
+
+  custCountry.value = 'Nigeria';
+  state.deliveryZone = 'local';
+  if (deliveryZoneSelect) deliveryZoneSelect.value = 'local';
+}
+
+function syncCountryToZone() {
+  const expected = expectedZoneForCountry(custCountry.value);
+  state.deliveryZone = expected;
+  if (deliveryZoneSelect) deliveryZoneSelect.value = expected;
+  clearServerConfirm();
+  renderCart();
+  renderOrderReview();
+}
+
+function syncZoneToCountry() {
+  const zone = deliveryZoneSelect.value;
+  state.deliveryZone = zone;
+  const currentExpected = expectedZoneForCountry(custCountry.value);
+  if (currentExpected !== zone) {
+    if (zone === 'local') custCountry.value = 'Nigeria';
+    else if (zone === 'africa') custCountry.value = COUNTRY_GROUPS.africa[0];
+    else custCountry.value = COUNTRY_GROUPS.international[0];
+  }
+  clearServerConfirm();
+  renderCart();
+  renderOrderReview();
+}
+
+custCountry.addEventListener('change', syncCountryToZone);
+deliveryZoneSelect.addEventListener('change', syncZoneToCountry);
+
 function getAvailabilityLabel(avail) {
   if (avail === 'limited') return { text: 'Limited', cls: 'limited' };
   if (avail === 'sold-out') return { text: 'Sold Out', cls: 'sold-out' };
   return { text: 'In Stock', cls: 'in-stock' };
 }
 
-// Reusable Product Card with 1-Click Hover Size Matrix
+// Fully Escaped Product Card HTML
 function buildProductCardHTML(p) {
-  const avail = getAvailabilityLabel(p.availability);
   const isSoldOut = p.availability === 'sold-out';
+  const safeId = escapeHtml(p.id);
+  const safeName = escapeHtml(p.name);
+  const safeBadge = escapeHtml(p.badge);
+  const safeImg0 = sanitizeUrl(p.images[0]);
+  const safeImg1 = p.images[1] ? sanitizeUrl(p.images[1]) : '';
   const badgeCls = p.badgeType === 'oxide' ? 'badge-oxide' : p.badgeType === 'stone' ? 'badge-stone' : '';
-  const secondImg = p.images[1]
-    ? `<img src="${p.images[1]}" alt="" class="img-secondary" loading="lazy" aria-hidden="true" />`
+  const secondImg = safeImg1
+    ? `<img src="${safeImg1}" alt="" class="img-secondary" loading="lazy" aria-hidden="true" />`
     : '';
 
   const sizeButtons = isSoldOut
-    ? `<span class="quick-size-label">Archive Run — Sold Out</span>`
+    ? '<span class="quick-size-label">Archive Run &mdash; Sold Out</span>'
     : `
       <span class="quick-size-label">Quick Add Size</span>
       <div class="quick-size-list">
         ${p.allSizes
           .map((sz) => {
             const ok = p.availableSizes.includes(sz);
-            const shortLabel = sz.replace('EU ', '');
-            return `<button type="button" class="qs-btn" data-quick-add-id="${p.id}" data-quick-add-size="${sz}" ${ok ? '' : 'disabled'} aria-label="Add ${p.name} size ${sz}">${shortLabel}</button>`;
+            const safeSz = escapeHtml(sz);
+            const shortLabel = escapeHtml(sz.replace('EU ', ''));
+            return `<button type="button" class="qs-btn" data-quick-add-id="${safeId}" data-quick-add-size="${safeSz}" ${ok ? '' : 'disabled'} aria-label="Add ${safeName} size ${safeSz}">${shortLabel}</button>`;
           })
           .join('')}
       </div>
@@ -553,26 +342,36 @@ function buildProductCardHTML(p) {
     : '';
 
   return `
-    <article class="product-card" data-product-id="${p.id}">
-      <div class="product-media" data-open-detail="${p.id}">
-        <img src="${p.images[0]}" alt="${p.name} — AETHER WEARS" loading="lazy" />
+    <article class="product-card" data-product-id="${safeId}">
+      <div class="product-media" data-open-detail="${safeId}">
+        <img src="${safeImg0}" alt="${safeName} — AETHER WEARS" loading="lazy" />
         ${secondImg}
-        ${p.badge ? `<span class="p-badge ${badgeCls}">${p.badge}</span>` : ''}
+        ${safeBadge ? `<span class="p-badge ${badgeCls}">${safeBadge}</span>` : ''}
         <div class="quick-size-bar">${sizeButtons}</div>
       </div>
-      <button type="button" class="product-title-btn" data-open-detail="${p.id}">${p.name}</button>
+      <button type="button" class="product-title-btn" data-open-detail="${safeId}">${safeName}</button>
       <div class="product-bottom-row">
-        <span class="product-price">${fmt(p.price)}</span>
+        <span class="product-price">${escapeHtml(fmt(p.price))}</span>
         ${statusNote}
       </div>
     </article>
   `;
 }
 
-// Render Sticky Shop-the-Look Editorial Stack
 function renderLookbookStack() {
-  const featured = PRODUCTS.filter((p) => p.lookbook);
-  lookbookStack.innerHTML = featured.map(buildProductCardHTML).join('');
+  if (state.inventoryStatus !== 'ready' || !PRODUCTS.length) {
+    const msg =
+      state.inventoryStatus === 'loading'
+        ? 'Loading live collection...'
+        : state.inventoryStatus === 'error'
+        ? 'Live inventory unavailable right now.'
+        : 'New archive pieces dropping soon.';
+    lookbookStack.innerHTML = `<p class="muted-xs">${escapeHtml(msg)}</p>`;
+    return;
+  }
+  const featured = PRODUCTS.filter((p) => p.lookbook).slice(0, 3);
+  const displayList = featured.length ? featured : PRODUCTS.slice(0, 3);
+  lookbookStack.innerHTML = displayList.map(buildProductCardHTML).join('');
 }
 
 // Dynamic Filters & Sorting
@@ -588,7 +387,8 @@ function syncFilterOptions() {
 
   const prevSub = state.subCategory;
   subCategorySelect.innerHTML =
-    `<option value="all">All Styles</option>` + subs.map((s) => `<option value="${s}">${s}</option>`).join('');
+    '<option value="all">All Styles</option>' +
+    subs.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
   state.subCategory = subs.includes(prevSub) ? prevSub : 'all';
   subCategorySelect.value = state.subCategory;
 
@@ -600,7 +400,8 @@ function syncFilterOptions() {
 
   const prevSize = state.size;
   sizeFilterSelect.innerHTML =
-    `<option value="all">All Sizes</option>` + sizes.map((sz) => `<option value="${sz}">${sz}</option>`).join('');
+    '<option value="all">All Sizes</option>' +
+    sizes.map((sz) => `<option value="${escapeHtml(sz)}">${escapeHtml(sz)}</option>`).join('');
   state.size = sizes.includes(prevSize) ? prevSize : 'all';
   sizeFilterSelect.value = state.size;
 }
@@ -648,11 +449,43 @@ function getFilteredProducts() {
 
 function renderCatalogue() {
   updateActiveFilterBadge();
+
+  if (state.inventoryStatus === 'loading') {
+    resultCount.textContent = 'Loading...';
+    productGrid.innerHTML = '';
+    emptyCatalogueMsg.textContent = 'Loading live AETHER WEARS inventory...';
+    emptyResetBtn.hidden = true;
+    emptyCatalogue.hidden = false;
+    return;
+  }
+
+  if (state.inventoryStatus === 'error') {
+    resultCount.textContent = 'Unavailable';
+    productGrid.innerHTML = '';
+    emptyCatalogueMsg.textContent = 'Unable to load live products right now. Online checkout is temporarily disabled.';
+    emptyResetBtn.textContent = 'Retry Loading';
+    emptyResetBtn.hidden = false;
+    emptyCatalogue.hidden = false;
+    return;
+  }
+
+  if (state.inventoryStatus === 'empty' || PRODUCTS.length === 0) {
+    resultCount.textContent = '0 pieces';
+    productGrid.innerHTML = '';
+    emptyCatalogueMsg.textContent = 'No live products are currently published in the AETHER WEARS archive.';
+    emptyResetBtn.hidden = true;
+    emptyCatalogue.hidden = false;
+    return;
+  }
+
   const matches = getFilteredProducts();
   resultCount.textContent = `${matches.length} ${matches.length === 1 ? 'piece' : 'pieces'}`;
 
   if (!matches.length) {
     productGrid.innerHTML = '';
+    emptyCatalogueMsg.textContent = 'No pieces match your selection.';
+    emptyResetBtn.textContent = 'Reset Filters';
+    emptyResetBtn.hidden = false;
     emptyCatalogue.hidden = false;
     return;
   }
@@ -693,14 +526,14 @@ function applyTab(tabKey, scrollToShop = false) {
   if (scrollToShop) document.getElementById('shop').scrollIntoView({ behavior: 'smooth' });
 }
 
-// Delegated Card Clicks (1-Click Quick Size Add + Open Detail Modal)
+// Card Clicks
 function handleCardContainerClick(e) {
   const qsBtn = e.target.closest('[data-quick-add-id]');
   if (qsBtn) {
     e.stopPropagation();
     if (qsBtn.disabled) return;
     const product = PRODUCTS.find((p) => p.id === qsBtn.dataset.quickAddId);
-    if (!product) return;
+    if (!product || product.availability === 'sold-out') return;
     addToCart(product, qsBtn.dataset.quickAddSize, product.colors[0], 1);
     openBag();
     return;
@@ -715,7 +548,6 @@ function handleCardContainerClick(e) {
 productGrid.addEventListener('click', handleCardContainerClick);
 lookbookStack.addEventListener('click', handleCardContainerClick);
 
-// Quiet Search & Filter Tray Toggles
 searchToggleBtn.addEventListener('click', () => {
   const opening = searchRow.hidden;
   searchRow.hidden = !opening;
@@ -736,7 +568,6 @@ filterToggleBtn.addEventListener('click', () => {
   filterToggleBtn.setAttribute('aria-expanded', String(opening));
 });
 
-// Single-Line Dept Tabs & Filter Events
 document.querySelectorAll('#deptTabs .dept-tab').forEach((btn) => {
   btn.addEventListener('click', () => applyTab(btn.dataset.tab, false));
 });
@@ -748,7 +579,13 @@ sortSelect.addEventListener('change', (e) => { state.sort = e.target.value; rend
 searchInput.addEventListener('input', (e) => { state.search = e.target.value; renderCatalogue(); });
 
 clearFiltersBtn.addEventListener('click', resetAllFilters);
-emptyResetBtn.addEventListener('click', resetAllFilters);
+emptyResetBtn.addEventListener('click', () => {
+  if (state.inventoryStatus === 'error') {
+    syncLiveProductsFromSupabase();
+  } else {
+    resetAllFilters();
+  }
+});
 
 document.querySelectorAll('[data-nav-action]').forEach((el) => {
   el.addEventListener('click', () => {
@@ -798,7 +635,7 @@ document.querySelectorAll('[data-mobile-action]').forEach((el) => {
   });
 });
 
-// Product Quick-View Modal
+// Product Quick-View Modal (All fields strictly escaped)
 function openProductDetail(productId) {
   const product = PRODUCTS.find((p) => p.id === productId);
   if (!product) return;
@@ -808,17 +645,18 @@ function openProductDetail(productId) {
   state.modalColor = product.colors[0];
   state.modalSize = null;
 
-  modalMainImg.src = product.images[0];
+  modalMainImg.src = sanitizeUrl(product.images[0]);
   modalMainImg.alt = `${product.name} — AETHER WEARS`;
 
   modalThumbs.innerHTML = product.images
-    .map(
-      (src, i) => `
-      <button type="button" class="modal-thumb ${i === 0 ? 'active' : ''}" data-thumb-src="${src}" aria-label="View angle ${i + 1}">
-        <img src="${src}" alt="${product.name} view ${i + 1}" />
-      </button>
-    `
-    )
+    .map((src, i) => {
+      const safeSrc = sanitizeUrl(src);
+      return `
+        <button type="button" class="modal-thumb ${i === 0 ? 'active' : ''}" data-thumb-src="${safeSrc}" aria-label="View angle ${i + 1}">
+          <img src="${safeSrc}" alt="${escapeHtml(product.name)} view ${i + 1}" />
+        </button>
+      `;
+    })
     .join('');
 
   if (product.badge) {
@@ -840,7 +678,10 @@ function openProductDetail(productId) {
 
   selectedColorLabel.textContent = state.modalColor;
   modalColorOptions.innerHTML = product.colors
-    .map((c) => `<button type="button" class="color-pill ${c === state.modalColor ? 'active' : ''}" data-color="${c}">${c}</button>`)
+    .map((c) => {
+      const safeC = escapeHtml(c);
+      return `<button type="button" class="color-pill ${c === state.modalColor ? 'active' : ''}" data-color="${safeC}">${safeC}</button>`;
+    })
     .join('');
 
   sizeSystemLabel.textContent = product.category === 'sneakers' ? 'EU 36–46' : 'XS–XXL';
@@ -849,7 +690,8 @@ function openProductDetail(productId) {
   modalSizeOptions.innerHTML = product.allSizes
     .map((sz) => {
       const isAvail = product.availableSizes.includes(sz);
-      return `<button type="button" class="size-opt" data-size="${sz}" ${isAvail ? '' : 'disabled'}>${sz}</button>`;
+      const safeSz = escapeHtml(sz);
+      return `<button type="button" class="size-opt" data-size="${safeSz}" ${isAvail ? '' : 'disabled'}>${safeSz}</button>`;
     })
     .join('');
 
@@ -861,10 +703,10 @@ function openProductDetail(productId) {
   modalRelatedGrid.innerHTML = related
     .map(
       (r) => `
-      <button type="button" class="related-card" data-related-id="${r.id}">
-        <img src="${r.images[0]}" alt="${r.name}" loading="lazy" />
-        <span>${r.name}</span>
-        <strong>${fmt(r.price)}</strong>
+      <button type="button" class="related-card" data-related-id="${escapeHtml(r.id)}">
+        <img src="${sanitizeUrl(r.images[0])}" alt="${escapeHtml(r.name)}" loading="lazy" />
+        <span>${escapeHtml(r.name)}</span>
+        <strong>${escapeHtml(fmt(r.price))}</strong>
       </button>
     `
     )
@@ -889,7 +731,7 @@ modalRelatedGrid.addEventListener('click', (e) => {
 modalThumbs.addEventListener('click', (e) => {
   const btn = e.target.closest('.modal-thumb');
   if (!btn) return;
-  modalMainImg.src = btn.dataset.thumbSrc;
+  modalMainImg.src = sanitizeUrl(btn.dataset.thumbSrc);
   modalThumbs.querySelectorAll('.modal-thumb').forEach((t) => t.classList.toggle('active', t === btn));
 });
 
@@ -923,7 +765,55 @@ modalAddBtn.addEventListener('click', () => {
 modalCloseBtn.addEventListener('click', closeProductDetail);
 productModal.addEventListener('click', (e) => { if (e.target === productModal) closeProductDetail(); });
 
-// Shopping Bag, Promo Codes & Order Review
+// Reconcile Saved Bag Against Live Products (Refresh Prices + Drop Unavailable)
+function reconcileCartWithLiveProducts() {
+  if (!state.cart.length) return;
+  const prodMap = new Map(PRODUCTS.map((p) => [p.id, p]));
+  const nextCart = [];
+  const removedNames = [];
+  let priceUpdated = false;
+
+  for (const item of state.cart) {
+    const live = prodMap.get(item.id);
+    const qtyOk = Number.isInteger(item.qty) && item.qty > 0;
+    const sizeOk = live && Array.isArray(live.availableSizes) && live.availableSizes.includes(item.size);
+    const colorOk = live && (!live.colors.length || live.colors.includes(item.color));
+
+    if (!live || live.availability === 'sold-out' || !sizeOk || !colorOk || !qtyOk) {
+      removedNames.push(item.name || item.id);
+      continue;
+    }
+
+    if (Number(item.unitPrice) !== Number(live.price)) {
+      priceUpdated = true;
+    }
+
+    nextCart.push({
+      key: `${live.id}__${item.size}__${item.color}`,
+      id: live.id,
+      name: live.name,
+      size: item.size,
+      color: item.color,
+      unitPrice: Number(live.price),
+      image: live.images[0] || './public/brand/studio/aw01-obsidian.jpg',
+      qty: item.qty
+    });
+  }
+
+  state.cart = nextCart;
+  saveStorage(CART_STORAGE_KEY, state.cart);
+  renderCart();
+
+  if (removedNames.length > 0 && priceUpdated) {
+    showToast(`Bag updated: removed unavailable item(s) (${removedNames.join(', ')}) and refreshed prices.`);
+  } else if (removedNames.length > 0) {
+    showToast(`Removed unavailable item(s) from bag: ${removedNames.join(', ')}.`);
+  } else if (priceUpdated) {
+    showToast('Bag prices refreshed to match live store pricing.');
+  }
+}
+
+// Shopping Bag, Promo Codes & Server-Verified Order Review
 function addToCart(product, size, color, qty) {
   const variantKey = `${product.id}__${size}__${color}`;
   const existing = state.cart.find((item) => item.key === variantKey);
@@ -935,11 +825,12 @@ function addToCart(product, size, color, qty) {
       name: product.name,
       size,
       color,
-      unitPrice: product.price,
+      unitPrice: Number(product.price),
       image: product.images[0],
       qty
     });
   }
+  clearServerConfirm();
   saveStorage(CART_STORAGE_KEY, state.cart);
   renderCart();
   showToast(`Added ${product.name} (${size}) to bag.`);
@@ -950,12 +841,14 @@ function updateCartQty(key, delta) {
   if (!item) return;
   item.qty += delta;
   if (item.qty <= 0) state.cart = state.cart.filter((i) => i.key !== key);
+  clearServerConfirm();
   saveStorage(CART_STORAGE_KEY, state.cart);
   renderCart();
 }
 
 function removeCartItem(key) {
   state.cart = state.cart.filter((i) => i.key !== key);
+  clearServerConfirm();
   saveStorage(CART_STORAGE_KEY, state.cart);
   renderCart();
 }
@@ -976,18 +869,24 @@ function calculateTotals() {
 
 function renderCart() {
   const { totalQty, subtotal, discount, freeDelivery, delivery, total } = calculateTotals();
+  const threshold = Number(STORE_CONFIG.freeDeliveryThreshold) || 0;
 
   bagCount.textContent = String(totalQty);
   bagHeaderCount.textContent = `${totalQty} ${totalQty === 1 ? 'item' : 'items'}`;
 
-  const progress = Math.min(100, Math.round(((subtotal - discount) / STORE_CONFIG.freeDeliveryThreshold) * 100));
-  deliveryFill.style.width = `${Math.max(0, progress)}%`;
-  if (subtotal === 0) {
-    deliveryNote.textContent = `Complimentary express delivery over ${fmt(STORE_CONFIG.freeDeliveryThreshold)}.`;
-  } else if (freeDelivery) {
-    deliveryNote.textContent = 'Complimentary express delivery unlocked.';
+  if (threshold <= 0) {
+    deliveryFill.style.width = '0%';
+    deliveryNote.textContent = 'Standard courier rates apply at checkout.';
   } else {
-    deliveryNote.textContent = `Add ${fmt(STORE_CONFIG.freeDeliveryThreshold - (subtotal - discount))} more for complimentary delivery.`;
+    const progress = Math.min(100, Math.round(((subtotal - discount) / threshold) * 100));
+    deliveryFill.style.width = `${Math.max(0, progress)}%`;
+    if (subtotal === 0) {
+      deliveryNote.textContent = `Complimentary express delivery over ${fmt(threshold)}.`;
+    } else if (freeDelivery) {
+      deliveryNote.textContent = 'Complimentary express delivery unlocked.';
+    } else {
+      deliveryNote.textContent = `Add ${fmt(threshold - (subtotal - discount))} more for complimentary delivery.`;
+    }
   }
 
   if (!state.cart.length) {
@@ -1001,28 +900,30 @@ function renderCart() {
     if (btn) btn.addEventListener('click', closeBag);
   } else {
     bagItemsContainer.innerHTML = state.cart
-      .map(
-        (item) => `
-        <div class="bag-item">
-          <img src="${item.image}" alt="${item.name}" />
-          <div>
-            <div class="bag-item-top">
-              <span>${item.name}</span>
-              <strong class="mono-val">${fmt(item.unitPrice * item.qty)}</strong>
-            </div>
-            <p class="bag-item-variant">${item.size} &middot; ${item.color}</p>
-            <div class="bag-item-controls">
-              <div class="mini-qty">
-                <button type="button" data-dec="${item.key}" aria-label="Decrease quantity">&minus;</button>
-                <span>${item.qty}</span>
-                <button type="button" data-inc="${item.key}" aria-label="Increase quantity">+</button>
+      .map((item) => {
+        const safeKey = escapeHtml(item.key);
+        const safeName = escapeHtml(item.name);
+        return `
+          <div class="bag-item">
+            <img src="${sanitizeUrl(item.image)}" alt="${safeName}" />
+            <div>
+              <div class="bag-item-top">
+                <span>${safeName}</span>
+                <strong class="mono-val">${escapeHtml(fmt(item.unitPrice * item.qty))}</strong>
               </div>
-              <button type="button" class="remove-item-btn" data-rem="${item.key}">Remove</button>
+              <p class="bag-item-variant">${escapeHtml(item.size)} &middot; ${escapeHtml(item.color)}</p>
+              <div class="bag-item-controls">
+                <div class="mini-qty">
+                  <button type="button" data-dec="${safeKey}" aria-label="Decrease quantity">&minus;</button>
+                  <span>${escapeHtml(item.qty)}</span>
+                  <button type="button" data-inc="${safeKey}" aria-label="Increase quantity">+</button>
+                </div>
+                <button type="button" class="remove-item-btn" data-rem="${safeKey}">Remove</button>
+              </div>
             </div>
           </div>
-        </div>
-      `
-      )
+        `;
+      })
       .join('');
   }
 
@@ -1056,55 +957,66 @@ function syncDeliveryZoneOptionLabels() {
   });
 }
 
+function clearServerConfirm() {
+  state.pendingPaystackSession = null;
+  if (serverConfirmBox) serverConfirmBox.hidden = true;
+}
+
 function renderOrderReview() {
   syncDeliveryZoneOptionLabels();
   const { totalQty, subtotal, discount, freeDelivery, delivery, total } = calculateTotals();
-  if (!state.currentOrderRef) {
-    state.currentOrderRef = `AW-${Math.floor(100000 + Math.random() * 900000)}`;
-  }
-  reviewOrderRef.textContent = state.currentOrderRef;
+  reviewOrderRef.textContent = state.currentOrderRef || 'Pending reference';
 
   reviewItemsList.innerHTML = state.cart
     .map(
       (item) => `
       <div class="review-line">
         <div>
-          <strong>${item.qty}&times; ${item.name}</strong>
-          <p class="review-line-meta">${item.size} &middot; ${item.color}</p>
+          <strong>${escapeHtml(item.qty)}&times; ${escapeHtml(item.name)}</strong>
+          <p class="review-line-meta">${escapeHtml(item.size)} &middot; ${escapeHtml(item.color)}</p>
         </div>
-        <span class="mono-val">${fmt(item.unitPrice * item.qty)}</span>
+        <span class="mono-val">${escapeHtml(fmt(item.unitPrice * item.qty, 'NGN'))}</span>
       </div>
     `
     )
     .join('');
 
   reviewTotalsBlock.innerHTML = `
-    <div class="summary-line"><span>Items (${totalQty})</span><span class="mono-val">${fmt(subtotal, 'NGN')}</span></div>
-    ${discount > 0 ? `<div class="summary-line"><span>Promo (${state.promoCode})</span><span class="mono-val discount-val">-${fmt(discount, 'NGN')}</span></div>` : ''}
-    <div class="summary-line"><span>${STORE_CONFIG.deliveryLabels[state.deliveryZone]}</span><span class="mono-val">${freeDelivery ? 'Complimentary' : fmt(delivery, 'NGN')}</span></div>
-    <div class="summary-line summary-total"><span>Checkout Total (NGN)</span><span class="mono-val">${fmt(total, 'NGN')}</span></div>
+    <div class="summary-line"><span>Items (${escapeHtml(totalQty)})</span><span class="mono-val">${escapeHtml(fmt(subtotal, 'NGN'))}</span></div>
+    ${discount > 0 ? `<div class="summary-line"><span>Promo (${escapeHtml(state.promoCode)})</span><span class="mono-val discount-val">-${escapeHtml(fmt(discount, 'NGN'))}</span></div>` : ''}
+    <div class="summary-line"><span>${escapeHtml(STORE_CONFIG.deliveryLabels[state.deliveryZone])}</span><span class="mono-val">${freeDelivery ? 'Complimentary' : escapeHtml(fmt(delivery, 'NGN'))}</span></div>
+    <div class="summary-line summary-total"><span>Estimated Total (NGN)</span><span class="mono-val">${escapeHtml(fmt(total, 'NGN'))}</span></div>
   `;
 
+  const liveReady = state.inventoryStatus === 'ready' && PRODUCTS.length > 0;
+  const isIntl = state.deliveryZone === 'international';
+
   if (checkoutPolicyNote) {
-    if (state.deliveryZone === 'international') {
-      checkoutPolicyNote.innerHTML = `<strong>International Payment Notice:</strong> International payments are currently valid <strong>only via WhatsApp (${STORE_CONFIG.whatsappDisplay})</strong>. Tap below to send your order summary and receive international payment &amp; DHL shipping instructions.`;
+    checkoutPolicyNote.textContent = '';
+    const strong = document.createElement('strong');
+    if (!liveReady) {
+      strong.textContent = 'Online Payment Disabled: ';
+      checkoutPolicyNote.append(strong, 'Live inventory is not loaded. Refresh when products are available.');
+    } else if (isIntl) {
+      strong.textContent = 'International Payment Notice: ';
+      checkoutPolicyNote.append(
+        strong,
+        `International orders are currently valid only via WhatsApp (${STORE_CONFIG.whatsappDisplay}). Tap below to send your order summary for international payment & DHL dispatch details.`
+      );
     } else {
-      checkoutPolicyNote.innerHTML = `<strong>Secure Naira Checkout (&#8358; NGN):</strong> Pay online in Naira via Paystack or order directly through WhatsApp Concierge (<strong>${STORE_CONFIG.whatsappDisplay}</strong>).`;
+      strong.textContent = 'Paystack Test Mode (₦ NGN): ';
+      checkoutPolicyNote.append(
+        strong,
+        `Pay online in Naira via Paystack Test Mode (totals verified server-side before payment opens) or order via WhatsApp (${STORE_CONFIG.whatsappDisplay}).`
+      );
     }
   }
 
   if (paystackCheckoutBtn) {
-    const isIntl = state.deliveryZone === 'international';
     paystackCheckoutBtn.hidden = isIntl;
-    paystackCheckoutBtn.disabled = state.cart.length === 0 || isIntl;
+    paystackCheckoutBtn.disabled = !liveReady || state.cart.length === 0 || isIntl;
   }
 }
-
-deliveryZoneSelect.addEventListener('change', (e) => {
-  state.deliveryZone = e.target.value;
-  renderCart();
-  renderOrderReview();
-});
 
 currencySelect.value = state.currency;
 currencySelect.addEventListener('change', (e) => {
@@ -1149,6 +1061,7 @@ bagItemsContainer.addEventListener('click', (e) => {
 clearCartBtn.addEventListener('click', () => {
   if (!state.cart.length) return;
   state.cart = [];
+  clearServerConfirm();
   saveStorage(CART_STORAGE_KEY, state.cart);
   renderCart();
   showToast('Bag cleared.');
@@ -1176,6 +1089,7 @@ promoForm.addEventListener('submit', (e) => {
     return;
   }
   state.promoCode = code;
+  clearServerConfirm();
   saveStorage(PROMO_STORAGE_KEY, code);
   promoInput.value = '';
   promoFeedback.textContent = `Applied ${code} — ${match.label}.`;
@@ -1185,56 +1099,73 @@ promoForm.addEventListener('submit', (e) => {
 
 removePromoBtn.addEventListener('click', () => {
   state.promoCode = null;
+  clearServerConfirm();
   saveStorage(PROMO_STORAGE_KEY, null);
   promoFeedback.textContent = '';
   renderCart();
 });
 
 reviewOrderBtn.addEventListener('click', () => { if (state.cart.length) showBagView('review'); });
-backToBagBtn.addEventListener('click', () => showBagView('cart'));
+backToBagBtn.addEventListener('click', () => { clearServerConfirm(); showBagView('cart'); });
 
 function validateCheckoutDetails(requireEmail = false) {
   const emailVal = custEmail ? custEmail.value.trim() : '';
   const emailOk = !requireEmail || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal);
+  const expected = expectedZoneForCountry(custCountry.value);
+  const zoneOk = expected === state.deliveryZone;
+
   const ok =
     custName.value.trim() &&
     custPhone.value.trim() &&
     custCountry.value.trim() &&
     custCity.value.trim() &&
     custAddress.value.trim() &&
-    emailOk;
+    emailOk &&
+    zoneOk;
 
   if (!ok) {
-    checkoutFormError.textContent = !emailOk
-      ? 'Please enter a valid email address for Paystack payment verification and receipt.'
-      : 'Please complete all required delivery details.';
+    if (!zoneOk) {
+      checkoutFormError.textContent = `Selected country (${custCountry.value}) does not match the delivery region.`;
+    } else if (!emailOk) {
+      checkoutFormError.textContent = 'Please enter a valid email address for Paystack receipt and verification.';
+    } else {
+      checkoutFormError.textContent = 'Please complete all required delivery details.';
+    }
   }
   checkoutFormError.hidden = Boolean(ok);
   return Boolean(ok);
 }
 
-function setPaymentBanner(status, htmlMessage) {
+// XSS-Safe Plain-Text Payment Status Banner (ZERO innerHTML)
+function setPaymentBanner(status, titleText, detailText = '') {
   if (!paymentStatusBanner) return;
+  paymentStatusBanner.textContent = '';
   if (!status) {
     paymentStatusBanner.hidden = true;
-    paymentStatusBanner.innerHTML = '';
     paymentStatusBanner.className = 'payment-status-banner';
     return;
   }
   paymentStatusBanner.className = `payment-status-banner state-${status}`;
-  paymentStatusBanner.innerHTML = htmlMessage;
+  const strong = document.createElement('strong');
+  strong.textContent = String(titleText);
+  paymentStatusBanner.appendChild(strong);
+  if (detailText) {
+    paymentStatusBanner.appendChild(document.createElement('br'));
+    paymentStatusBanner.appendChild(document.createTextNode(String(detailText)));
+  }
   paymentStatusBanner.hidden = false;
-}
-
-function usdToNgn(usd) {
-  return Math.round(Number(usd) * (STORE_CONFIG.currencies.NGN.rate || 1600));
 }
 
 async function verifyPaystackTransaction(reference, clientAbandoned = false) {
   const cfg = window.AETHER_SUPABASE;
   if (!cfg || !cfg.functionsUrl) return;
 
-  setPaymentBanner('pending', `<strong>Verifying Payment...</strong> Checking reference <code>${reference}</code> with Paystack server.`);
+  if (!REF_PATTERN.test(reference)) {
+    setPaymentBanner('failed', 'Invalid Payment Reference', `Reference "${reference}" is not a valid AETHER WEARS transaction reference.`);
+    return;
+  }
+
+  setPaymentBanner('pending', 'Verifying Payment...', `Checking reference ${reference} with Paystack server.`);
 
   try {
     const res = await fetch(`${cfg.functionsUrl}/paystack-verify`, {
@@ -1252,11 +1183,13 @@ async function verifyPaystackTransaction(reference, clientAbandoned = false) {
       const envTag = data.environment === 'live' ? 'LIVE' : 'TEST MODE';
       setPaymentBanner(
         'paid',
-        `<strong>Payment Confirmed (${envTag})</strong><br/>Reference: <code>${data.reference}</code> &middot; Verified Total: <strong>&#8358;${Number(data.total_ngn).toLocaleString()}</strong>. Thank you for shopping AETHER WEARS.`
+        `Payment Confirmed (${envTag})`,
+        `Reference: ${data.reference} · Verified Total: ${fmtNgn(data.total_ngn)}. Thank you for shopping AETHER WEARS.`
       );
       state.cart = [];
       state.promoCode = null;
       state.currentOrderRef = null;
+      clearServerConfirm();
       saveStorage(CART_STORAGE_KEY, []);
       saveStorage(PROMO_STORAGE_KEY, null);
       renderCart();
@@ -1265,67 +1198,66 @@ async function verifyPaystackTransaction(reference, clientAbandoned = false) {
     } else if (data.payment_status === 'failed') {
       setPaymentBanner(
         'failed',
-        `<strong>Payment Declined / Failed</strong><br/>${data.gateway_response || 'Your bank or card declined this transaction.'} You can retry below or order via WhatsApp.`
+        'Payment Declined / Failed',
+        `${data.gateway_response || 'Transaction was declined.'} You can retry below or order via WhatsApp.`
       );
     } else if (data.payment_status === 'abandoned') {
       setPaymentBanner(
         'abandoned',
-        `<strong>Payment Incomplete</strong><br/>Checkout was closed before completion (Ref: <code>${reference}</code>). Your bag is still saved so you can retry anytime.`
+        'Payment Incomplete',
+        `Checkout was closed before completion (Ref: ${reference}). Your bag is still saved so you can retry anytime.`
       );
     } else {
       setPaymentBanner(
         'pending',
-        `<strong>Payment Pending</strong><br/>Reference <code>${reference}</code> is still processing. Refresh or check back shortly once Paystack confirms.`
+        'Payment Pending',
+        `Reference ${reference} is still processing. Check back shortly once Paystack confirms.`
       );
     }
   } catch (err) {
-    setPaymentBanner('failed', `<strong>Verification Error:</strong> ${err.message}`);
+    setPaymentBanner('failed', 'Verification Error', err.message || 'Unable to verify transaction.');
   }
 }
 
+// Step 1: Initialize Server-Authoritative Paystack Order & Show Server Total BEFORE Opening Popup
 if (paystackCheckoutBtn) {
   paystackCheckoutBtn.addEventListener('click', async () => {
-    if (!state.cart.length) return;
+    if (state.inventoryStatus !== 'ready' || !PRODUCTS.length || !state.cart.length) return;
     if (state.deliveryZone === 'international') {
-      setPaymentBanner('failed', `International payments are only available via WhatsApp (${STORE_CONFIG.whatsappDisplay}).`);
+      setPaymentBanner('failed', 'WhatsApp Only for International', `International orders are valid via WhatsApp (${STORE_CONFIG.whatsappDisplay}) only.`);
       return;
     }
     if (!validateCheckoutDetails(true)) return;
 
     const cfg = window.AETHER_SUPABASE;
     if (!cfg || !cfg.functionsUrl) {
-      setPaymentBanner('failed', 'Paystack backend endpoint is not configured.');
+      setPaymentBanner('failed', 'Configuration Error', 'Paystack backend endpoint is not configured.');
       return;
     }
 
-    const { subtotal, discount, delivery, total } = calculateTotals();
+    // Send ONLY product id, size, color, qty, delivery zone, promo code & customer details (NO prices/totals!)
     const payload = {
       customer_name: custName.value.trim(),
       customer_email: custEmail.value.trim(),
       customer_phone: custPhone.value.trim(),
       delivery_zone: state.deliveryZone,
-      country: custCountry.value.trim(),
+      country: custCountry.value,
       city: custCity.value.trim(),
       address: custAddress.value.trim(),
       items: state.cart.map((i) => ({
         id: i.id,
-        name: i.name,
         size: i.size,
         color: i.color,
-        qty: i.qty,
-        unit_price_ngn: usdToNgn(i.unitPrice)
+        qty: i.qty
       })),
       promo_code: state.promoCode || null,
-      subtotal_ngn: usdToNgn(subtotal),
-      discount_ngn: usdToNgn(discount),
-      delivery_ngn: usdToNgn(delivery),
-      total_ngn: usdToNgn(total),
       callback_url: window.location.origin + window.location.pathname
     };
 
     paystackCheckoutBtn.disabled = true;
-    paystackCheckoutBtn.textContent = 'Initializing Paystack...';
-    setPaymentBanner('pending', '<strong>Initializing Paystack (NGN)...</strong> Creating unique order reference.');
+    paystackCheckoutBtn.textContent = 'Calculating Server Total...';
+    clearServerConfirm();
+    setPaymentBanner('pending', 'Calculating Server-Verified Total...', 'Confirming live inventory and NGN pricing.');
 
     try {
       const res = await fetch(`${cfg.functionsUrl}/paystack-initialize`, {
@@ -1338,63 +1270,90 @@ if (paystackCheckoutBtn) {
       });
       const data = await res.json();
       if (!res.ok || !data.access_code) {
-        throw new Error(data.error || 'Could not initialize Paystack transaction. Deploy the Supabase Edge Functions first.');
+        throw new Error(data.error || 'Could not initialize Paystack transaction.');
       }
 
       state.currentOrderRef = data.reference;
+      state.pendingPaystackSession = data;
       reviewOrderRef.textContent = data.reference;
 
-      if (typeof window.PaystackPop === 'function') {
-        const popup = new window.PaystackPop();
-        popup.resumeTransaction(data.access_code, {
-          onSuccess: () => {
-            verifyPaystackTransaction(data.reference, false);
-          },
-          onCancel: () => {
-            verifyPaystackTransaction(data.reference, true);
-          },
-          onError: (err) => {
-            setPaymentBanner('failed', `<strong>Paystack Checkout Error:</strong> ${err?.message || 'Transaction could not complete.'}`);
-          }
-        });
-      } else if (data.authorization_url) {
-        window.location.href = data.authorization_url;
-      }
+      // Update totals display with strictly server-calculated NGN values BEFORE opening Paystack
+      reviewTotalsBlock.innerHTML = `
+        <div class="summary-line"><span>Server Subtotal</span><span class="mono-val">${escapeHtml(fmtNgn(data.subtotal_ngn))}</span></div>
+        ${data.discount_ngn > 0 ? `<div class="summary-line"><span>Promo Discount</span><span class="mono-val discount-val">-${escapeHtml(fmtNgn(data.discount_ngn))}</span></div>` : ''}
+        <div class="summary-line"><span>Server Delivery (${escapeHtml(STORE_CONFIG.deliveryLabels[data.delivery_zone] || data.delivery_zone)})</span><span class="mono-val">${data.delivery_ngn === 0 ? 'Complimentary' : escapeHtml(fmtNgn(data.delivery_ngn))}</span></div>
+        <div class="summary-line summary-total"><span>Server-Verified Total (NGN)</span><span class="mono-val">${escapeHtml(fmtNgn(data.total_ngn))}</span></div>
+      `;
+
+      setPaymentBanner(null);
+      serverConfirmText.textContent = `Reference ${data.reference} · Total to pay: ${fmtNgn(data.total_ngn)} (${data.mode === 'live' ? 'LIVE' : 'TEST MODE'}).`;
+      confirmOpenPaystackBtn.textContent = `Confirm & Pay ${fmtNgn(data.total_ngn)} on Paystack`;
+      serverConfirmBox.hidden = false;
+      confirmOpenPaystackBtn.focus();
     } catch (err) {
-      setPaymentBanner('failed', `<strong>Unable to Start Paystack:</strong> ${err.message}`);
+      setPaymentBanner('failed', 'Unable to Start Paystack', err.message || 'Server rejected order.');
     } finally {
-      paystackCheckoutBtn.disabled = state.cart.length === 0 || state.deliveryZone === 'international';
-      paystackCheckoutBtn.textContent = 'Pay in NGN — Paystack';
+      paystackCheckoutBtn.disabled = state.inventoryStatus !== 'ready' || state.cart.length === 0 || state.deliveryZone === 'international';
+      paystackCheckoutBtn.textContent = 'Pay in NGN — Paystack (Test Mode)';
     }
   });
 }
 
-// Handle Paystack Redirect Callback (?reference=AWT-... or ?trxref=AWT-...)
+// Step 2: Buyer confirms the server-calculated total, THEN Paystack opens
+if (confirmOpenPaystackBtn) {
+  confirmOpenPaystackBtn.addEventListener('click', () => {
+    const data = state.pendingPaystackSession;
+    if (!data || !data.access_code) return;
+    serverConfirmBox.hidden = true;
+
+    if (typeof window.PaystackPop === 'function') {
+      const popup = new window.PaystackPop();
+      popup.resumeTransaction(data.access_code, {
+        onSuccess: () => verifyPaystackTransaction(data.reference, false),
+        onCancel: () => verifyPaystackTransaction(data.reference, true),
+        onError: (err) => setPaymentBanner('failed', 'Paystack Checkout Error', err?.message || 'Transaction could not complete.')
+      });
+    } else if (data.authorization_url && /^https:\/\//i.test(data.authorization_url)) {
+      window.location.href = data.authorization_url;
+    }
+  });
+}
+
+if (cancelServerConfirmBtn) {
+  cancelServerConfirmBtn.addEventListener('click', () => {
+    const ref = state.pendingPaystackSession?.reference;
+    clearServerConfirm();
+    if (ref) verifyPaystackTransaction(ref, true);
+  });
+}
+
+// Handle Paystack Redirect Callback (?reference= / ?trxref=) Safely
 (function handlePaystackReturnUrl() {
   const params = new URLSearchParams(window.location.search);
-  const ref = params.get('reference') || params.get('trxref');
-  if (ref && ref.startsWith('AWT-')) {
-    openBag();
-    showBagView('review');
-    verifyPaystackTransaction(ref, false);
-    const cleanUrl = window.location.origin + window.location.pathname;
-    window.history.replaceState({}, document.title, cleanUrl);
-  }
+  const rawRef = params.get('reference') || params.get('trxref');
+  if (!rawRef) return;
+  const cleanUrl = window.location.origin + window.location.pathname;
+  window.history.replaceState({}, document.title, cleanUrl);
+  openBag();
+  showBagView('review');
+  verifyPaystackTransaction(rawRef, false);
 })();
 
+// WhatsApp Order Formatter
 function buildOrderSummaryText() {
   const { totalQty, subtotal, discount, freeDelivery, delivery, total } = calculateTotals();
   const isIntl = state.deliveryZone === 'international';
   const lines = [
     `Hello ${STORE_CONFIG.brandName}, I would like to place an order.`,
-    `Reference: ${state.currentOrderRef || 'AW-ORDER'}`,
+    `Reference: ${state.currentOrderRef || 'WHATSAPP-ORDER'}`,
     `Checkout Currency: NGN (₦)${isIntl ? ' — International WhatsApp Order' : ''}`,
     '',
     'CUSTOMER & DELIVERY DETAILS',
     `Name: ${custName.value.trim() || 'Not provided'}`,
     `Phone: ${custPhone.value.trim() || 'Not provided'}`,
+    `Email: ${custEmail.value.trim() || 'Not provided'}`,
     `Region: ${STORE_CONFIG.deliveryLabels[state.deliveryZone]}`,
-    `Address: ${custAddress.value.trim() || ''}, ${custCity.value.trim() || ''}, ${custCountry.value.trim() || ''}`,
+    `Address: ${custAddress.value.trim() || ''}, ${custCity.value.trim() || ''}, ${custCountry.value || ''}`,
     '',
     'ORDER SUMMARY',
     ''
@@ -1421,7 +1380,7 @@ function buildOrderSummaryText() {
 
 whatsappCheckoutBtn.addEventListener('click', () => {
   if (!state.cart.length) return;
-  if (!validateCheckoutDetails()) return;
+  if (!validateCheckoutDetails(false)) return;
   const waUrl = `https://wa.me/${STORE_CONFIG.whatsappNumber}?text=${encodeURIComponent(buildOrderSummaryText())}`;
   window.open(waUrl, '_blank', 'noopener,noreferrer');
   showToast('Opening WhatsApp with your formatted order summary.');
@@ -1429,7 +1388,7 @@ whatsappCheckoutBtn.addEventListener('click', () => {
 
 copyOrderBtn.addEventListener('click', async () => {
   if (!state.cart.length) return;
-  if (!validateCheckoutDetails()) return;
+  if (!validateCheckoutDetails(false)) return;
   try {
     await navigator.clipboard.writeText(buildOrderSummaryText());
     showToast('Order summary copied to clipboard.');
@@ -1438,18 +1397,60 @@ copyOrderBtn.addEventListener('click', async () => {
   }
 });
 
-newsletterForm.addEventListener('submit', (e) => {
+// Real Newsletter Storage in Supabase (`newsletter_subscribers`, duplicate-safe)
+newsletterForm.addEventListener('submit', async (e) => {
   e.preventDefault();
-  const email = newsletterEmail.value.trim();
+  const email = newsletterEmail.value.trim().toLowerCase();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     newsletterStatus.textContent = 'Enter a valid email address.';
     newsletterStatus.className = 'newsletter-status is-error';
     newsletterEmail.focus();
     return;
   }
-  newsletterStatus.textContent = `Registered — ${email} added to private drop list (demo).`;
-  newsletterStatus.className = 'newsletter-status is-success';
-  newsletterEmail.value = '';
+
+  const cfg = window.AETHER_SUPABASE;
+  if (!cfg || !cfg.url || !cfg.publishableKey) {
+    newsletterStatus.textContent = 'Newsletter service is currently unavailable.';
+    newsletterStatus.className = 'newsletter-status is-error';
+    return;
+  }
+
+  newsletterStatus.textContent = 'Saving...';
+  newsletterStatus.className = 'newsletter-status';
+
+  try {
+    const res = await fetch(`${cfg.url}/rest/v1/newsletter_subscribers`, {
+      method: 'POST',
+      headers: {
+        apikey: cfg.publishableKey,
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal'
+      },
+      body: JSON.stringify({ email })
+    });
+
+    if (res.status === 201 || res.status === 200 || res.status === 204) {
+      newsletterStatus.textContent = `Subscribed — ${email} has been added to the AETHER WEARS private drop list.`;
+      newsletterStatus.className = 'newsletter-status is-success';
+      newsletterEmail.value = '';
+    } else if (res.status === 409) {
+      newsletterStatus.textContent = `${email} is already subscribed to the AETHER WEARS private drop list.`;
+      newsletterStatus.className = 'newsletter-status is-success';
+      newsletterEmail.value = '';
+    } else {
+      const errData = await res.json().catch(() => ({}));
+      if (errData.code === '23505') {
+        newsletterStatus.textContent = `${email} is already subscribed to the AETHER WEARS private drop list.`;
+        newsletterStatus.className = 'newsletter-status is-success';
+        newsletterEmail.value = '';
+      } else {
+        throw new Error(errData.message || 'Could not save subscription right now.');
+      }
+    }
+  } catch (err) {
+    newsletterStatus.textContent = err.message || 'Could not save subscription right now.';
+    newsletterStatus.className = 'newsletter-status is-error';
+  }
 });
 
 document.addEventListener('keydown', (e) => {
@@ -1460,35 +1461,49 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
-// Load Live Products from Supabase (falls back gracefully to built-in studio archive)
+// Live Supabase Product & Store Settings Loader (NO Fake Sample Fallback!)
 function mapSupabaseProduct(row, idx) {
   return {
-    id: row.id,
-    sku: row.sku || `AW—${String(idx + 1).padStart(3, '0')}`,
-    name: row.name,
-    category: row.category,
-    subCategory: row.sub_category || (row.category === 'sneakers' ? 'Low-top' : 'T-shirts'),
-    edits: Array.isArray(row.edits) ? row.edits : [],
+    id: String(row.id),
+    sku: String(row.sku || `AW—${String(idx + 1).padStart(3, '0')}`),
+    name: String(row.name || 'Untitled Piece'),
+    category: row.category === 'sneakers' ? 'sneakers' : 'clothing',
+    subCategory: String(row.sub_category || (row.category === 'sneakers' ? 'Low-top' : 'T-shirts')),
+    edits: Array.isArray(row.edits) ? row.edits.map(String) : [],
     lookbook: Boolean(row.lookbook),
     price: Number(row.price) || 0,
-    badge: row.badge || '',
-    badgeType: row.badge_type || '',
-    availability: row.availability || 'in-stock',
-    colors: Array.isArray(row.colors) && row.colors.length ? row.colors : ['Noir'],
+    badge: String(row.badge || ''),
+    badgeType: String(row.badge_type || ''),
+    availability: String(row.availability || 'in-stock'),
+    colors: Array.isArray(row.colors) && row.colors.length ? row.colors.map(String) : ['Noir'],
     allSizes: Array.isArray(row.all_sizes) && row.all_sizes.length
-      ? row.all_sizes
+      ? row.all_sizes.map(String)
       : (row.category === 'sneakers' ? SNEAKER_SIZES.slice(2, 10) : CLOTHING_SIZES),
-    availableSizes: Array.isArray(row.available_sizes) ? row.available_sizes : [],
-    specs: row.specs || '',
-    images: Array.isArray(row.images) && row.images.length ? row.images : ['./public/brand/studio/aw01-obsidian.jpg'],
-    desc: row.description || '',
+    availableSizes: Array.isArray(row.available_sizes) ? row.available_sizes.map(String) : [],
+    specs: String(row.specs || ''),
+    images: Array.isArray(row.images) && row.images.length
+      ? row.images.map(String)
+      : ['./public/brand/studio/aw01-obsidian.jpg'],
+    desc: String(row.description || ''),
     order: typeof row.sort_order === 'number' ? row.sort_order : idx + 1
   };
 }
 
 async function syncLiveProductsFromSupabase() {
   const cfg = window.AETHER_SUPABASE;
-  if (!cfg || !cfg.url || !cfg.publishableKey) return;
+  state.inventoryStatus = 'loading';
+  renderLookbookStack();
+  renderCatalogue();
+
+  if (!cfg || !cfg.url || !cfg.publishableKey) {
+    state.inventoryStatus = 'error';
+    PRODUCTS = [];
+    renderLookbookStack();
+    renderCatalogue();
+    renderCart();
+    return;
+  }
+
   try {
     const endpoint = `${cfg.url}/rest/v1/${cfg.table}?select=*&order=sort_order.asc,created_at.desc`;
     const res = await fetch(endpoint, {
@@ -1497,17 +1512,27 @@ async function syncLiveProductsFromSupabase() {
         Accept: 'application/json'
       }
     });
-    if (!res.ok) return;
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const rows = await res.json();
-    if (Array.isArray(rows) && rows.length > 0) {
+    if (!Array.isArray(rows) || rows.length === 0) {
+      PRODUCTS = [];
+      state.inventoryStatus = 'empty';
+    } else {
       PRODUCTS = rows.map(mapSupabaseProduct);
-      renderLookbookStack();
-      syncFilterOptions();
-      renderCatalogue();
+      state.inventoryStatus = 'ready';
+      reconcileCartWithLiveProducts();
     }
-  } catch {
-    // Fallback to built-in studio archive silently
+  } catch (err) {
+    PRODUCTS = [];
+    state.inventoryStatus = 'error';
+    state.inventoryError = err.message || 'Network error';
   }
+
+  renderLookbookStack();
+  syncFilterOptions();
+  renderCatalogue();
+  renderCart();
+  if (!bagReviewView.hidden) renderOrderReview();
 }
 
 async function syncStoreSettingsFromSupabase() {
@@ -1522,7 +1547,7 @@ async function syncStoreSettingsFromSupabase() {
     if (!Array.isArray(rows) || !rows.length) return;
     const s = rows[0];
     if (s.whatsapp_number) {
-      STORE_CONFIG.whatsappNumber = s.whatsapp_number;
+      STORE_CONFIG.whatsappNumber = String(s.whatsapp_number);
       if (directWhatsappBtn) {
         const msg = encodeURIComponent(`Hello ${STORE_CONFIG.brandName}, I would like sizing or availability assistance.`);
         directWhatsappBtn.href = `https://wa.me/${STORE_CONFIG.whatsappNumber}?text=${msg}`;
@@ -1537,18 +1562,15 @@ async function syncStoreSettingsFromSupabase() {
     renderLookbookStack();
     renderCatalogue();
     renderCart();
+    if (!bagReviewView.hidden) renderOrderReview();
   } catch {
-    // Use default rates & delivery fees silently
+    // Keep defaults silently
   }
 }
 
-// Expose built-in starter catalogue for optional 1-click seeding in admin.html
-window.AETHER_DEFAULT_PRODUCTS = PRODUCTS;
-
-// Initialise Flagship
-renderLookbookStack();
+// Initialise Storefront
+populateCountryDropdown();
 syncFilterOptions();
-renderCatalogue();
 renderCart();
 syncStoreSettingsFromSupabase();
 syncLiveProductsFromSupabase();

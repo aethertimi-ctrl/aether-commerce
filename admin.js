@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AETHER WEARS — Studio Admin (Supabase Auth, Storage Upload & Product CRUD)
+   AETHER WEARS — Studio Admin (Supabase Auth, Storage, Product CRUD & Orders)
    ========================================================================== */
 
 const CFG = window.AETHER_SUPABASE;
@@ -9,15 +9,70 @@ const CLOTHING_SUBS = ['T-shirts', 'Hoodies', 'Sweatshirts', 'Jeans', 'Trousers'
 const SNEAKER_SUBS = ['Lifestyle', 'Running', 'Basketball', 'Casual', 'High-top', 'Low-top'];
 const CLOTHING_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 const SNEAKER_SIZES = ['EU 36', 'EU 37', 'EU 38', 'EU 39', 'EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44', 'EU 45', 'EU 46'];
+const FALLBACK_IMG = './public/brand/studio/aw01-obsidian.jpg';
+
+// XSS & URL Sanitization Helpers
+function escapeHtml(value) {
+  return String(value == null ? '' : value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sanitizeUrl(url, fallback = FALLBACK_IMG) {
+  const raw = String(url == null ? '' : url).trim();
+  if (!raw) return fallback;
+  if (/^\.\/[a-zA-Z0-9._/\-]+$/.test(raw)) return raw;
+  try {
+    const parsed = new URL(raw);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.href;
+    }
+  } catch {
+    // invalid URL
+  }
+  return fallback;
+}
+
+function formatNgn(amount) {
+  const n = Number(amount);
+  if (!Number.isFinite(n)) return '₦0';
+  return `₦${Math.round(n).toLocaleString('en-NG')}`;
+}
+
+function formatDate(iso) {
+  if (!iso) return '—';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return d.toLocaleString('en-GB', {
+    year: 'numeric',
+    month: 'short',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+function setEmptyMessage(container, text, isError = false) {
+  container.textContent = '';
+  const p = document.createElement('p');
+  p.className = isError ? 'form-msg err' : 'muted-xs';
+  p.textContent = text;
+  container.appendChild(p);
+}
 
 let session = loadSession();
 let liveProducts = [];
+let liveOrders = [];
 let currentImages = [];
 let selectedSizes = new Set(['S', 'M', 'L', 'XL']);
 
 // DOM
 const loginSection = document.getElementById('loginSection');
 const dashboardSection = document.getElementById('dashboardSection');
+const adminRoleWarning = document.getElementById('adminRoleWarning');
 const signOutBtn = document.getElementById('signOutBtn');
 const loginForm = document.getElementById('loginForm');
 const loginEmail = document.getElementById('loginEmail');
@@ -53,8 +108,10 @@ const productFormMsg = document.getElementById('productFormMsg');
 const liveCount = document.getElementById('liveCount');
 const adminSearch = document.getElementById('adminSearch');
 const inventoryList = document.getElementById('inventoryList');
+const importSamplesBtn = document.getElementById('importSamplesBtn');
 const refreshBtn = document.getElementById('refreshBtn');
 const newProductScrollBtn = document.getElementById('newProductScrollBtn');
+
 const settingsForm = document.getElementById('settingsForm');
 const feeLocalUsd = document.getElementById('feeLocalUsd');
 const feeAfricaUsd = document.getElementById('feeAfricaUsd');
@@ -65,14 +122,21 @@ const rateGbp = document.getElementById('rateGbp');
 const adminWhatsappNumber = document.getElementById('adminWhatsappNumber');
 const saveSettingsBtn = document.getElementById('saveSettingsBtn');
 const settingsMsg = document.getElementById('settingsMsg');
+
+const ordersCount = document.getElementById('ordersCount');
+const orderStatusFilter = document.getElementById('orderStatusFilter');
+const orderSearch = document.getElementById('orderSearch');
+const refreshOrdersBtn = document.getElementById('refreshOrdersBtn');
+const ordersList = document.getElementById('ordersList');
+
 const toastEl = document.getElementById('toast');
 
 let toastTimer = null;
 function showToast(msg) {
-  toastEl.textContent = msg;
+  toastEl.textContent = String(msg);
   toastEl.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { toastEl.hidden = true; }, 2800);
+  toastTimer = setTimeout(() => { toastEl.hidden = true; }, 3200);
 }
 
 function loadSession() {
@@ -99,6 +163,22 @@ function authHeaders(extra = {}) {
     h.Authorization = `Bearer ${session.access_token}`;
   }
   return h;
+}
+
+function isAdminUser() {
+  return session?.user?.app_metadata?.role === 'admin';
+}
+
+function updateRoleWarning() {
+  if (!adminRoleWarning) return;
+  if (!isAdminUser()) {
+    adminRoleWarning.textContent =
+      'Notice: This signed-in account does not have the Supabase admin role (app_metadata.role = "admin"). Under hardened RLS, reading orders and modifying products, images, or store settings will be blocked until your owner account is granted the admin role in Supabase.';
+    adminRoleWarning.hidden = false;
+  } else {
+    adminRoleWarning.hidden = true;
+    adminRoleWarning.textContent = '';
+  }
 }
 
 // Auth
@@ -128,7 +208,7 @@ loginForm.addEventListener('submit', async (e) => {
     loginPassword.value = '';
     enterDashboard();
   } catch (err) {
-    loginMsg.textContent = err.message;
+    loginMsg.textContent = err.message || 'Sign-in failed.';
     loginMsg.className = 'form-msg err';
   } finally {
     loginSubmitBtn.disabled = false;
@@ -150,7 +230,9 @@ function syncCategoryControls(defaultSelectAll = true) {
   const subs = isSneaker ? SNEAKER_SUBS : CLOTHING_SUBS;
   const sizes = isSneaker ? SNEAKER_SIZES : CLOTHING_SIZES;
 
-  prodSubCategory.innerHTML = subs.map((s) => `<option value="${s}">${s}</option>`).join('');
+  prodSubCategory.innerHTML = subs
+    .map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`)
+    .join('');
 
   if (defaultSelectAll) {
     selectedSizes = new Set(isSneaker ? ['EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44'] : ['S', 'M', 'L', 'XL']);
@@ -160,9 +242,10 @@ function syncCategoryControls(defaultSelectAll = true) {
 
 function renderSizeMatrix(sizes) {
   adminSizeMatrix.innerHTML = sizes
-    .map(
-      (sz) => `<button type="button" class="sz-toggle ${selectedSizes.has(sz) ? 'active' : ''}" data-sz="${sz}">${sz}</button>`
-    )
+    .map((sz) => {
+      const safe = escapeHtml(sz);
+      return `<button type="button" class="sz-toggle ${selectedSizes.has(sz) ? 'active' : ''}" data-sz="${safe}">${safe}</button>`;
+    })
     .join('');
 }
 
@@ -186,14 +269,15 @@ selectAllSizesBtn.addEventListener('click', () => {
 // Photo Upload to Supabase Storage (`product-images`)
 function renderThumbnails() {
   uploadedThumbs.innerHTML = currentImages
-    .map(
-      (url, i) => `
+    .map((url, i) => {
+      const safeUrl = escapeHtml(sanitizeUrl(url));
+      return `
       <div class="thumb-item">
-        <img src="${url}" alt="Product photo ${i + 1}" />
+        <img src="${safeUrl}" alt="Product photo ${i + 1}" />
         <button type="button" class="thumb-remove" data-rm-img="${i}" aria-label="Remove photo">&times;</button>
       </div>
-    `
-    )
+    `;
+    })
     .join('');
 }
 
@@ -223,7 +307,7 @@ photoInput.addEventListener('change', async (e) => {
       });
       if (!res.ok) {
         const errText = await res.text();
-        throw new Error(errText || 'Upload failed');
+        throw new Error(res.status === 403 ? 'Admin permission required to upload images.' : (errText || 'Upload failed'));
       }
       const publicUrl = `${CFG.url}/storage/v1/object/public/${CFG.bucket}/${path}`;
       currentImages.push(publicUrl);
@@ -240,7 +324,7 @@ photoInput.addEventListener('change', async (e) => {
 
 // Load & Render Live Inventory
 async function fetchInventory() {
-  inventoryList.innerHTML = '<p class="muted-xs">Loading live products...</p>';
+  setEmptyMessage(inventoryList, 'Loading live products...');
   try {
     const res = await fetch(`${CFG.url}/rest/v1/${CFG.table}?select=*&order=sort_order.asc,created_at.desc`, {
       headers: authHeaders({ Accept: 'application/json' })
@@ -252,7 +336,7 @@ async function fetchInventory() {
     liveProducts = await res.json();
     renderInventory();
   } catch (err) {
-    inventoryList.innerHTML = `<p class="form-msg err">Could not load products: ${err.message}. Make sure you ran the SQL GRANT statements in Supabase.</p>`;
+    setEmptyMessage(inventoryList, `Could not load products: ${err.message}.`, true);
   }
 }
 
@@ -265,41 +349,95 @@ function renderInventory() {
   liveCount.textContent = String(liveProducts.length);
 
   if (!list.length) {
-    inventoryList.innerHTML = '<p class="muted-xs">No products in Supabase yet. Add your first piece on the left!</p>';
+    setEmptyMessage(
+      inventoryList,
+      liveProducts.length
+        ? 'No products match your filter.'
+        : 'No products in Supabase yet. Add a piece on the left or click "Import Sample Products".'
+    );
     return;
   }
 
   inventoryList.innerHTML = list
-    .map(
-      (p) => `
+    .map((p) => {
+      const imgUrl = escapeHtml(sanitizeUrl(p.images && p.images[0]));
+      const name = escapeHtml(p.name);
+      const sku = escapeHtml(p.sku);
+      const cat = escapeHtml(p.category);
+      const sub = escapeHtml(p.sub_category);
+      const avail = escapeHtml((p.availability || 'in-stock').toUpperCase());
+      const id = escapeHtml(p.id);
+      const sizeCount = Array.isArray(p.available_sizes) ? p.available_sizes.length : 0;
+      const priceStr = `$${Number(p.price || 0).toLocaleString()}`;
+      return `
       <div class="inv-row">
-        <img src="${(p.images && p.images[0]) || './public/brand/studio/aw01-obsidian.jpg'}" alt="${p.name}" />
+        <img src="${imgUrl}" alt="${name}" />
         <div>
           <div class="inv-top">
-            <span>${p.name}</span>
-            <span>$${Number(p.price).toLocaleString()}</span>
+            <span>${name}</span>
+            <span>${escapeHtml(priceStr)}</span>
           </div>
-          <p class="inv-meta">${p.sku} &middot; ${p.category}/${p.sub_category} &middot; ${p.availability.toUpperCase()} &middot; ${(p.available_sizes || []).length} sizes</p>
+          <p class="inv-meta">${sku} &middot; ${cat}/${sub} &middot; ${avail} &middot; ${sizeCount} sizes</p>
           <div class="inv-actions">
-            <button type="button" class="inv-btn" data-edit-id="${p.id}">Edit</button>
-            <button type="button" class="inv-btn" data-toggle-stock="${p.id}">
+            <button type="button" class="inv-btn" data-edit-id="${id}">Edit</button>
+            <button type="button" class="inv-btn" data-toggle-stock="${id}">
               ${p.availability === 'sold-out' ? 'Mark In Stock' : 'Mark Sold Out'}
             </button>
-            <button type="button" class="inv-btn danger" data-delete-id="${p.id}">Delete</button>
+            <button type="button" class="inv-btn danger" data-delete-id="${id}">Delete</button>
           </div>
         </div>
       </div>
-    `
-    )
+    `;
+    })
     .join('');
 }
 
 adminSearch.addEventListener('input', renderInventory);
-refreshBtn.addEventListener('click', fetchInventory);
+refreshBtn.addEventListener('click', () => {
+  fetchInventory();
+  fetchOrders();
+});
+
 newProductScrollBtn.addEventListener('click', () => {
   resetForm();
   document.getElementById('editorPanel').scrollIntoView({ behavior: 'smooth' });
   prodName.focus();
+});
+
+// Admin-Only Sample Product Importer
+importSamplesBtn.addEventListener('click', async () => {
+  const samples = Array.isArray(window.AETHER_SAMPLE_PRODUCTS) ? window.AETHER_SAMPLE_PRODUCTS : [];
+  if (!samples.length) {
+    showToast('Sample catalogue file not loaded.');
+    return;
+  }
+  if (!window.confirm(`Import ${samples.length} sample products into your live Supabase catalogue? Existing IDs will be updated.`)) {
+    return;
+  }
+
+  importSamplesBtn.disabled = true;
+  importSamplesBtn.textContent = 'Importing...';
+  try {
+    const res = await fetch(`${CFG.url}/rest/v1/${CFG.table}?on_conflict=id`, {
+      method: 'POST',
+      headers: authHeaders({
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=representation'
+      }),
+      body: JSON.stringify(samples)
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(res.status === 403 ? 'Admin role required to import products.' : (err.message || `HTTP ${res.status}`));
+    }
+    showToast(`Imported ${samples.length} sample products.`);
+    fetchInventory();
+  } catch (err) {
+    showToast(`Import failed: ${err.message}`);
+  } finally {
+    importSamplesBtn.disabled = false;
+    importSamplesBtn.textContent = 'Import Sample Products';
+  }
 });
 
 // Save (Create or Update) Product
@@ -316,6 +454,7 @@ productForm.addEventListener('submit', async (e) => {
     .split(',')
     .map((c) => c.trim())
     .filter(Boolean);
+  const cleanImages = currentImages.map((u) => sanitizeUrl(u)).filter(Boolean);
 
   const payload = {
     id,
@@ -332,7 +471,7 @@ productForm.addEventListener('submit', async (e) => {
     all_sizes: allSizes,
     available_sizes: prodAvailability.value === 'sold-out' ? [] : Array.from(selectedSizes),
     specs: prodSpecs.value.trim(),
-    images: currentImages.length ? currentImages : ['./public/brand/studio/aw01-obsidian.jpg'],
+    images: cleanImages.length ? cleanImages : [FALLBACK_IMG],
     description: prodDesc.value.trim(),
     lookbook: prodLookbook.checked
   };
@@ -354,7 +493,7 @@ productForm.addEventListener('submit', async (e) => {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.message || `HTTP ${res.status}`);
+      throw new Error(res.status === 403 ? 'Admin role required to modify products.' : (err.message || `HTTP ${res.status}`));
     }
     showToast(isEdit ? 'Product updated live.' : 'Product published live.');
     resetForm();
@@ -414,7 +553,7 @@ inventoryList.addEventListener('click', async (e) => {
       cb.checked = (p.edits || []).includes(cb.value);
     });
 
-    currentImages = [...(p.images || [])];
+    currentImages = [...(p.images || [])].map((u) => sanitizeUrl(u));
     renderThumbnails();
 
     formTitle.textContent = `Editing: ${p.name}`;
@@ -434,7 +573,7 @@ inventoryList.addEventListener('click', async (e) => {
         headers: authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ availability: nextAvail, badge: nextBadge })
       });
-      if (!res.ok) throw new Error('Update failed');
+      if (!res.ok) throw new Error(res.status === 403 ? 'Admin role required.' : 'Update failed');
       showToast(`${p.name} marked ${nextAvail.toUpperCase()}.`);
       fetchInventory();
     } catch (err) {
@@ -450,7 +589,7 @@ inventoryList.addEventListener('click', async (e) => {
         method: 'DELETE',
         headers: authHeaders()
       });
-      if (!res.ok) throw new Error('Delete failed');
+      if (!res.ok) throw new Error(res.status === 403 ? 'Admin role required.' : 'Delete failed');
       showToast('Product deleted.');
       fetchInventory();
     } catch (err) {
@@ -509,13 +648,13 @@ settingsForm.addEventListener('submit', async (e) => {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(err.message || `HTTP ${res.status}`);
+      throw new Error(res.status === 403 ? 'Admin role required to save settings.' : (err.message || `HTTP ${res.status}`));
     }
     settingsMsg.textContent = 'Live delivery fees, exchange rates, and WhatsApp number updated.';
     settingsMsg.className = 'form-msg ok';
     showToast('Delivery fees & rates saved live.');
   } catch (err) {
-    settingsMsg.textContent = `Save failed: ${err.message}. Run the store_settings SQL snippet in Supabase first.`;
+    settingsMsg.textContent = `Save failed: ${err.message}`;
     settingsMsg.className = 'form-msg err';
   } finally {
     saveSettingsBtn.disabled = false;
@@ -523,13 +662,145 @@ settingsForm.addEventListener('submit', async (e) => {
   }
 });
 
+// Read-Only Orders List
+async function fetchOrders() {
+  setEmptyMessage(ordersList, 'Loading orders from Supabase...');
+  try {
+    const res = await fetch(`${CFG.url}/rest/v1/orders?select=*&order=created_at.desc&limit=100`, {
+      headers: authHeaders({ Accept: 'application/json' })
+    });
+    if (res.status === 401 || res.status === 403) {
+      throw new Error('Access denied. Admin role (app_metadata.role = "admin") is required to view orders.');
+    }
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.message || `HTTP ${res.status}`);
+    }
+    const rows = await res.json();
+    liveOrders = Array.isArray(rows) ? rows : [];
+    renderOrders();
+  } catch (err) {
+    ordersCount.textContent = '0';
+    setEmptyMessage(ordersList, `Could not load orders: ${err.message}`, true);
+  }
+}
+
+function renderOrders() {
+  const statusFilter = orderStatusFilter.value;
+  const q = orderSearch.value.trim().toLowerCase();
+
+  const filtered = liveOrders.filter((o) => {
+    if (statusFilter !== 'all' && (o.payment_status || 'pending') !== statusFilter) return false;
+    if (q) {
+      const hay = `${o.reference || ''} ${o.customer_name || ''} ${o.customer_email || ''} ${o.city || ''} ${o.country || ''}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  ordersCount.textContent = String(filtered.length);
+
+  if (!filtered.length) {
+    setEmptyMessage(
+      ordersList,
+      liveOrders.length ? 'No orders match the current filter.' : 'No orders recorded yet.'
+    );
+    return;
+  }
+
+  ordersList.innerHTML = filtered
+    .map((o) => {
+      const statusRaw = String(o.payment_status || 'pending').toLowerCase();
+      const statusClass = ['paid', 'pending', 'failed', 'abandoned'].includes(statusRaw)
+        ? `status-${statusRaw}`
+        : 'status-pending';
+      const env = escapeHtml((o.environment || 'test').toUpperCase());
+      const items = Array.isArray(o.items) ? o.items : [];
+      const itemsHtml = items.length
+        ? items
+            .map((it) => {
+              const qty = Number(it.qty || 1);
+              const name = escapeHtml(it.name || it.id || 'Item');
+              const meta = [it.size, it.color].filter(Boolean).map(escapeHtml).join(' · ');
+              const line = it.line_total_ngn != null
+                ? ` — ${escapeHtml(formatNgn(it.line_total_ngn))}`
+                : it.price != null
+                  ? ` — $${Number(it.price).toLocaleString()}`
+                  : '';
+              return `<li>${qty}&times; ${name}${meta ? ` (${meta})` : ''}${line}</li>`;
+            })
+            .join('')
+        : '<li>No item breakdown stored</li>';
+
+      const zoneLabel =
+        o.delivery_zone === 'local'
+          ? 'Nigeria Local'
+          : o.delivery_zone === 'africa'
+            ? 'Pan-African DHL'
+            : escapeHtml(o.delivery_zone || '—');
+
+      const discountRow =
+        Number(o.discount_ngn) > 0
+          ? `<span>Discount${o.promo_code ? ` (${escapeHtml(o.promo_code)})` : ''}: -${escapeHtml(formatNgn(o.discount_ngn))}</span>`
+          : '';
+
+      return `
+      <article class="order-card">
+        <div class="order-card-top">
+          <div class="order-ref-group">
+            <span class="order-ref">${escapeHtml(o.reference || '—')}</span>
+            <span class="order-date">${escapeHtml(formatDate(o.created_at))}${o.paid_at ? ` · Paid ${escapeHtml(formatDate(o.paid_at))}` : ''}</span>
+          </div>
+          <div class="order-badges">
+            <span class="env-pill">${env}</span>
+            <span class="status-pill ${statusClass}">${escapeHtml(statusRaw)}</span>
+          </div>
+        </div>
+        <div class="order-grid">
+          <div>
+            <p class="order-block-label">Customer</p>
+            <p><strong>${escapeHtml(o.customer_name || '—')}</strong></p>
+            <p class="muted-xs">${escapeHtml(o.customer_email || '—')}</p>
+            <p class="muted-xs">${escapeHtml(o.customer_phone || '—')}</p>
+          </div>
+          <div>
+            <p class="order-block-label">Delivery (${zoneLabel})</p>
+            <p>${escapeHtml(o.address || '—')}</p>
+            <p class="muted-xs">${escapeHtml([o.city, o.country].filter(Boolean).join(', ') || '—')}</p>
+          </div>
+          <div>
+            <p class="order-block-label">Totals (${escapeHtml(o.currency || 'NGN')})</p>
+            <div class="order-totals">
+              <span>Subtotal: ${escapeHtml(formatNgn(o.subtotal_ngn))}</span>
+              ${discountRow}
+              <span>Delivery: ${Number(o.delivery_ngn) === 0 ? 'Complimentary' : escapeHtml(formatNgn(o.delivery_ngn))}</span>
+              <span class="order-total-main">Total: ${escapeHtml(formatNgn(o.total_ngn))}</span>
+            </div>
+          </div>
+        </div>
+        <div>
+          <p class="order-block-label">Items (${items.length})</p>
+          <ul class="order-items-list">${itemsHtml}</ul>
+        </div>
+      </article>
+    `;
+    })
+    .join('');
+}
+
+orderStatusFilter.addEventListener('change', renderOrders);
+orderSearch.addEventListener('input', renderOrders);
+refreshOrdersBtn.addEventListener('click', fetchOrders);
+
 function enterDashboard() {
   loginSection.hidden = true;
   dashboardSection.hidden = false;
   signOutBtn.hidden = false;
+  updateRoleWarning();
   syncCategoryControls(true);
   fetchStoreSettings();
   fetchInventory();
+  fetchOrders();
 }
 
 // Init

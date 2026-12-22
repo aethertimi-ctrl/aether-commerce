@@ -480,11 +480,14 @@ const reviewOrderRef = document.getElementById('reviewOrderRef');
 const deliveryZoneSelect = document.getElementById('deliveryZoneSelect');
 const custName = document.getElementById('custName');
 const custPhone = document.getElementById('custPhone');
+const custEmail = document.getElementById('custEmail');
 const custCountry = document.getElementById('custCountry');
 const custCity = document.getElementById('custCity');
 const custAddress = document.getElementById('custAddress');
 const checkoutFormError = document.getElementById('checkoutFormError');
 const checkoutPolicyNote = document.getElementById('checkoutPolicyNote');
+const paymentStatusBanner = document.getElementById('paymentStatusBanner');
+const paystackCheckoutBtn = document.getElementById('paystackCheckoutBtn');
 const reviewItemsList = document.getElementById('reviewItemsList');
 const reviewTotalsBlock = document.getElementById('reviewTotalsBlock');
 const whatsappCheckoutBtn = document.getElementById('whatsappCheckoutBtn');
@@ -1086,8 +1089,14 @@ function renderOrderReview() {
     if (state.deliveryZone === 'international') {
       checkoutPolicyNote.innerHTML = `<strong>International Payment Notice:</strong> International payments are currently valid <strong>only via WhatsApp (${STORE_CONFIG.whatsappDisplay})</strong>. Tap below to send your order summary and receive international payment &amp; DHL shipping instructions.`;
     } else {
-      checkoutPolicyNote.innerHTML = `<strong>Checkout in Naira (&#8358; NGN):</strong> Complete your order directly via WhatsApp Concierge (<strong>${STORE_CONFIG.whatsappDisplay}</strong>) for instant Naira transfer &amp; dispatch confirmation.`;
+      checkoutPolicyNote.innerHTML = `<strong>Paystack Test Mode (&#8358; NGN):</strong> Pay online in Naira via Paystack Test Mode or order directly through WhatsApp Concierge (<strong>${STORE_CONFIG.whatsappDisplay}</strong>).`;
     }
+  }
+
+  if (paystackCheckoutBtn) {
+    const isIntl = state.deliveryZone === 'international';
+    paystackCheckoutBtn.hidden = isIntl;
+    paystackCheckoutBtn.disabled = state.cart.length === 0 || isIntl;
   }
 }
 
@@ -1184,16 +1193,194 @@ removePromoBtn.addEventListener('click', () => {
 reviewOrderBtn.addEventListener('click', () => { if (state.cart.length) showBagView('review'); });
 backToBagBtn.addEventListener('click', () => showBagView('cart'));
 
-function validateCheckoutDetails() {
+function validateCheckoutDetails(requireEmail = false) {
+  const emailVal = custEmail ? custEmail.value.trim() : '';
+  const emailOk = !requireEmail || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal);
   const ok =
     custName.value.trim() &&
     custPhone.value.trim() &&
     custCountry.value.trim() &&
     custCity.value.trim() &&
-    custAddress.value.trim();
+    custAddress.value.trim() &&
+    emailOk;
+
+  if (!ok) {
+    checkoutFormError.textContent = !emailOk
+      ? 'Please enter a valid email address for Paystack payment verification and receipt.'
+      : 'Please complete all required delivery details.';
+  }
   checkoutFormError.hidden = Boolean(ok);
   return Boolean(ok);
 }
+
+function setPaymentBanner(status, htmlMessage) {
+  if (!paymentStatusBanner) return;
+  if (!status) {
+    paymentStatusBanner.hidden = true;
+    paymentStatusBanner.innerHTML = '';
+    paymentStatusBanner.className = 'payment-status-banner';
+    return;
+  }
+  paymentStatusBanner.className = `payment-status-banner state-${status}`;
+  paymentStatusBanner.innerHTML = htmlMessage;
+  paymentStatusBanner.hidden = false;
+}
+
+function usdToNgn(usd) {
+  return Math.round(Number(usd) * (STORE_CONFIG.currencies.NGN.rate || 1600));
+}
+
+async function verifyPaystackTransaction(reference, clientAbandoned = false) {
+  const cfg = window.AETHER_SUPABASE;
+  if (!cfg || !cfg.functionsUrl) return;
+
+  setPaymentBanner('pending', `<strong>Verifying Payment...</strong> Checking reference <code>${reference}</code> with Paystack server.`);
+
+  try {
+    const res = await fetch(`${cfg.functionsUrl}/paystack-verify`, {
+      method: 'POST',
+      headers: {
+        apikey: cfg.publishableKey,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ reference, client_abandoned: clientAbandoned })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Could not verify payment.');
+
+    if (data.payment_status === 'paid') {
+      const envTag = data.environment === 'live' ? 'LIVE' : 'TEST MODE';
+      setPaymentBanner(
+        'paid',
+        `<strong>Payment Confirmed (${envTag})</strong><br/>Reference: <code>${data.reference}</code> &middot; Verified Total: <strong>&#8358;${Number(data.total_ngn).toLocaleString()}</strong>. Thank you for shopping AETHER WEARS.`
+      );
+      state.cart = [];
+      state.promoCode = null;
+      state.currentOrderRef = null;
+      saveStorage(CART_STORAGE_KEY, []);
+      saveStorage(PROMO_STORAGE_KEY, null);
+      renderCart();
+      if (paystackCheckoutBtn) paystackCheckoutBtn.disabled = true;
+      showToast('Paystack NGN payment verified & order confirmed.');
+    } else if (data.payment_status === 'failed') {
+      setPaymentBanner(
+        'failed',
+        `<strong>Payment Declined / Failed</strong><br/>${data.gateway_response || 'Your bank or card declined this transaction.'} You can retry below or order via WhatsApp.`
+      );
+    } else if (data.payment_status === 'abandoned') {
+      setPaymentBanner(
+        'abandoned',
+        `<strong>Payment Incomplete</strong><br/>Checkout was closed before completion (Ref: <code>${reference}</code>). Your bag is still saved so you can retry anytime.`
+      );
+    } else {
+      setPaymentBanner(
+        'pending',
+        `<strong>Payment Pending</strong><br/>Reference <code>${reference}</code> is still processing. Refresh or check back shortly once Paystack confirms.`
+      );
+    }
+  } catch (err) {
+    setPaymentBanner('failed', `<strong>Verification Error:</strong> ${err.message}`);
+  }
+}
+
+if (paystackCheckoutBtn) {
+  paystackCheckoutBtn.addEventListener('click', async () => {
+    if (!state.cart.length) return;
+    if (state.deliveryZone === 'international') {
+      setPaymentBanner('failed', `International payments are only available via WhatsApp (${STORE_CONFIG.whatsappDisplay}).`);
+      return;
+    }
+    if (!validateCheckoutDetails(true)) return;
+
+    const cfg = window.AETHER_SUPABASE;
+    if (!cfg || !cfg.functionsUrl) {
+      setPaymentBanner('failed', 'Paystack backend endpoint is not configured.');
+      return;
+    }
+
+    const { subtotal, discount, delivery, total } = calculateTotals();
+    const payload = {
+      customer_name: custName.value.trim(),
+      customer_email: custEmail.value.trim(),
+      customer_phone: custPhone.value.trim(),
+      delivery_zone: state.deliveryZone,
+      country: custCountry.value.trim(),
+      city: custCity.value.trim(),
+      address: custAddress.value.trim(),
+      items: state.cart.map((i) => ({
+        id: i.id,
+        name: i.name,
+        size: i.size,
+        color: i.color,
+        qty: i.qty,
+        unit_price_ngn: usdToNgn(i.unitPrice)
+      })),
+      promo_code: state.promoCode || null,
+      subtotal_ngn: usdToNgn(subtotal),
+      discount_ngn: usdToNgn(discount),
+      delivery_ngn: usdToNgn(delivery),
+      total_ngn: usdToNgn(total),
+      callback_url: window.location.origin + window.location.pathname
+    };
+
+    paystackCheckoutBtn.disabled = true;
+    paystackCheckoutBtn.textContent = 'Initializing Paystack...';
+    setPaymentBanner('pending', '<strong>Initializing Paystack (NGN)...</strong> Creating unique order reference.');
+
+    try {
+      const res = await fetch(`${cfg.functionsUrl}/paystack-initialize`, {
+        method: 'POST',
+        headers: {
+          apikey: cfg.publishableKey,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok || !data.access_code) {
+        throw new Error(data.error || 'Could not initialize Paystack transaction. Deploy the Supabase Edge Functions first.');
+      }
+
+      state.currentOrderRef = data.reference;
+      reviewOrderRef.textContent = data.reference;
+
+      if (typeof window.PaystackPop === 'function') {
+        const popup = new window.PaystackPop();
+        popup.resumeTransaction(data.access_code, {
+          onSuccess: () => {
+            verifyPaystackTransaction(data.reference, false);
+          },
+          onCancel: () => {
+            verifyPaystackTransaction(data.reference, true);
+          },
+          onError: (err) => {
+            setPaymentBanner('failed', `<strong>Paystack Checkout Error:</strong> ${err?.message || 'Transaction could not complete.'}`);
+          }
+        });
+      } else if (data.authorization_url) {
+        window.location.href = data.authorization_url;
+      }
+    } catch (err) {
+      setPaymentBanner('failed', `<strong>Unable to Start Paystack:</strong> ${err.message}`);
+    } finally {
+      paystackCheckoutBtn.disabled = state.cart.length === 0 || state.deliveryZone === 'international';
+      paystackCheckoutBtn.textContent = 'Pay in NGN — Paystack (Test Mode)';
+    }
+  });
+}
+
+// Handle Paystack Redirect Callback (?reference=AWT-... or ?trxref=AWT-...)
+(function handlePaystackReturnUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const ref = params.get('reference') || params.get('trxref');
+  if (ref && ref.startsWith('AWT-')) {
+    openBag();
+    showBagView('review');
+    verifyPaystackTransaction(ref, false);
+    const cleanUrl = window.location.origin + window.location.pathname;
+    window.history.replaceState({}, document.title, cleanUrl);
+  }
+})();
 
 function buildOrderSummaryText() {
   const { totalQty, subtotal, discount, freeDelivery, delivery, total } = calculateTotals();

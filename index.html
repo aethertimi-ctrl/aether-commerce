@@ -442,6 +442,10 @@
                 <input type="tel" id="custPhone" required placeholder="+234..." autocomplete="tel" />
               </div>
             </div>
+            <div class="cf-field">
+              <label for="custEmail">Email Address * <span class="muted-xs">(for Paystack receipt)</span></label>
+              <input type="email" id="custEmail" required placeholder="you@example.com" autocomplete="email" />
+            </div>
             <div class="cf-two">
               <div class="cf-field">
                 <label for="custCountry">Country *</label>
@@ -459,17 +463,20 @@
             <p class="size-error" id="checkoutFormError" role="alert" hidden>Please complete all required delivery details.</p>
           </form>
 
+          <div class="payment-status-banner" id="paymentStatusBanner" role="status" aria-live="polite" hidden></div>
+
           <div class="review-items" id="reviewItemsList"></div>
           <div class="review-totals" id="reviewTotalsBlock"></div>
 
           <div class="checkout-boundary-note" id="checkoutPolicyNote" role="note">
-            <strong>Checkout in Naira (&#8358; NGN):</strong> All orders are confirmed via WhatsApp Concierge (<strong>08139342375</strong>). International orders are currently processed exclusively through WhatsApp for manual payment &amp; DHL dispatch confirmation.
+            <strong>Checkout in Naira (&#8358; NGN):</strong> Pay securely in NGN via Paystack (Test Mode) or order directly via WhatsApp Concierge (<strong>08139342375</strong>). International orders are processed via WhatsApp only.
           </div>
         </div>
 
         <div class="bag-footer">
-          <button type="button" class="btn btn-noir btn-full" id="whatsappCheckoutBtn">Send Order on WhatsApp</button>
-          <button type="button" class="btn btn-outline-noir btn-full review-copy-btn" id="copyOrderBtn">Copy Order Summary</button>
+          <button type="button" class="btn btn-noir btn-full" id="paystackCheckoutBtn">Pay in NGN &mdash; Paystack (Test Mode)</button>
+          <button type="button" class="btn btn-outline-noir btn-full review-copy-btn" id="whatsappCheckoutBtn">Send Order on WhatsApp</button>
+          <button type="button" class="link-btn copy-summary-link" id="copyOrderBtn">Copy Order Summary</button>
           <div class="bag-secondary-actions">
             <button type="button" class="link-btn" id="backToBagBtn">&larr; Edit Bag</button>
             <button type="button" class="link-btn" id="closeFromReviewBtn">Close</button>
@@ -481,6 +488,7 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
+  <script src="https://js.paystack.co/v2/inline.js" defer></script>
   <script src="./supabase-config.js" defer></script>
   <script src="./app.js" defer></script>
 </body>

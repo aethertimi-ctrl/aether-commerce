@@ -748,8 +748,21 @@ button { background: none; border: none; cursor: pointer; }
 .review-line { display: flex; justify-content: space-between; gap: 12px; font-size: 0.82rem; }
 .review-line-meta { font-size: 0.74rem; color: var(--text-muted); }
 .review-totals { display: flex; flex-direction: column; gap: 6px; font-size: 0.84rem; }
-.review-copy-btn { margin-top: 10px; }
+.review-copy-btn { margin-top: 8px; }
+.copy-summary-link { display: block; width: 100%; text-align: center; margin-top: 10px; }
 .checkout-boundary-note { padding: 14px; background: var(--bone); border-left: 2px solid var(--oxide); font-size: 0.76rem; line-height: 1.5; }
+
+.payment-status-banner {
+  padding: 13px 14px;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  border-left: 3px solid var(--noir);
+  background: var(--bone);
+}
+.payment-status-banner.state-paid { border-left-color: #2b593f; background: #eef4f0; color: #1d3f2c; }
+.payment-status-banner.state-failed { border-left-color: var(--oxide); background: #f8efee; color: #612621; }
+.payment-status-banner.state-abandoned { border-left-color: var(--stone); background: var(--bone); color: var(--noir); }
+.payment-status-banner.state-pending { border-left-color: var(--noir); background: var(--bone); color: var(--noir); }
 
 /* Mobile & Tablet Drawer */
 .mobile-drawer-backdrop { position: fixed; inset: 0; z-index: 320; background: rgba(24, 24, 23, 0.56); display: flex; }

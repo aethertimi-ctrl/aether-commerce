@@ -1,0 +1,87 @@
+/* ==========================================================================
+   AETHER WEARS — Sample Starter Catalogue (Admin Use Only)
+   Never displayed to storefront visitors when live Supabase products are empty or offline.
+   ========================================================================== */
+
+window.AETHER_SAMPLE_PRODUCTS = [
+  {
+    id: 'aw-low-01',
+    sku: 'AW—001',
+    name: 'AW-01 Obsidian Low-Top',
+    category: 'sneakers',
+    sub_category: 'Low-top',
+    edits: ['new', 'sneakers', 'limited', 'bestsellers'],
+    lookbook: true,
+    price: 320,
+    badge: 'LOT 04',
+    badge_type: 'oxide',
+    availability: 'in-stock',
+    colors: ['Noir / Bone', 'Triple Bone', 'Stone Grey'],
+    all_sizes: ['EU 38', 'EU 39', 'EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44', 'EU 45'],
+    available_sizes: ['EU 39', 'EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44'],
+    specs: 'ITALIAN MATTE CALFSKIN · BONE CUPSOLE · WAXED LACES',
+    images: ['./public/brand/studio/aw01-obsidian.jpg', './public/brand/studio/lookbook-01.jpg'],
+    description: 'Architectural low-top crafted with matte obsidian calfskin, sculpted bone cupsole, and tonal waxed laces.',
+    sort_order: 1
+  },
+  {
+    id: 'aw-hoodie-02',
+    sku: 'AW—002',
+    name: 'Heavyweight Boxy Hoodie',
+    category: 'clothing',
+    sub_category: 'Hoodies',
+    edits: ['new', 'essentials', 'bestsellers'],
+    lookbook: true,
+    price: 185,
+    badge: '520 GSM',
+    badge_type: 'noir',
+    availability: 'in-stock',
+    colors: ['Washed Noir', 'Bone', 'Oxide Wash'],
+    all_sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
+    available_sizes: ['S', 'M', 'L', 'XL'],
+    specs: '520 GSM ORGANIC FLEECE · DROPPED SHOULDER · DOUBLE HOOD',
+    images: ['./public/brand/studio/hoodie-noir.jpg', './public/brand/aether-hero-campaign.jpg'],
+    description: 'Structured 520 GSM brushed organic fleece hoodie cut in a cropped boxy silhouette with double-lined hood.',
+    sort_order: 2
+  },
+  {
+    id: 'aw-runner-03',
+    sku: 'AW—003',
+    name: 'Aether Bone Runner',
+    category: 'sneakers',
+    sub_category: 'Running',
+    edits: ['new', 'sneakers', 'limited'],
+    lookbook: true,
+    price: 295,
+    badge: 'LIMITED',
+    badge_type: 'oxide',
+    availability: 'limited',
+    colors: ['Bone / Stone / Oxide', 'Noir Carbon'],
+    all_sizes: ['EU 37', 'EU 38', 'EU 39', 'EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44'],
+    available_sizes: ['EU 40', 'EU 41', 'EU 43'],
+    specs: 'BALLISTIC MESH · STONE SUEDE · OXIDE HEEL TAB',
+    images: ['./public/brand/studio/runner-bone.jpg', './public/brand/studio/aw01-obsidian.jpg'],
+    description: 'Contemporary technical runner pairing warm bone mesh, stone suede overlays, and a signature oxide heel tab.',
+    sort_order: 3
+  },
+  {
+    id: 'aw-jacket-04',
+    sku: 'AW—004',
+    name: 'Cropped Technical Bomber Jacket',
+    category: 'clothing',
+    sub_category: 'Jackets',
+    edits: ['new', 'outerwear', 'limited'],
+    lookbook: false,
+    price: 360,
+    badge: 'NEW',
+    badge_type: 'oxide',
+    availability: 'in-stock',
+    colors: ['Noir', 'Stone'],
+    all_sizes: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
+    available_sizes: ['S', 'M', 'L', 'XL', 'XXL'],
+    specs: 'JAPANESE NYLON TWILL · MATTE TWO-WAY ZIP · WATER REPELLENT',
+    images: ['./public/brand/studio/bomber-noir.jpg', './public/brand/studio/lookbook-01.jpg'],
+    description: 'Water-repellent Japanese nylon twill jacket with articulated sleeves and matte two-way zip.',
+    sort_order: 4
+  }
+];

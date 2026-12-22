@@ -1,6 +1,7 @@
 // Supabase Edge Function: paystack-webhook
-// Verifies x-paystack-signature (HMAC-SHA512), prevents duplicate event processing,
-// and updates order status authoritatively.
+// Verifies x-paystack-signature (HMAC-SHA512), updates the order FIRST,
+// checks all DB errors (returning 500 so Paystack retries on failure),
+// and records the event as processed ONLY after the order update succeeds.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -64,32 +65,33 @@ Deno.serve(async (req) => {
     const supabase = createClient(supabaseUrl, serviceRoleKey);
     const eventKey = `${eventType}:${reference}:${txId}`;
 
-    // 1. Duplicate-event protection (idempotent insert)
-    const { error: dupErr } = await supabase.from('paystack_webhook_events').insert({
-      event_key: eventKey,
-      event_type: eventType,
-      reference,
-      payload
-    });
+    // 1. Check if this exact event was already successfully processed
+    const { data: existingEvent, error: checkErr } = await supabase
+      .from('paystack_webhook_events')
+      .select('event_key')
+      .eq('event_key', eventKey)
+      .maybeSingle();
 
-    if (dupErr) {
-      // Postgres unique_violation (23505) => already processed
-      if (dupErr.code === '23505') {
-        return new Response(JSON.stringify({ received: true, duplicate: true }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' }
-        });
-      }
-      return new Response(JSON.stringify({ error: dupErr.message }), { status: 500 });
+    if (checkErr) {
+      return new Response(JSON.stringify({ error: `Event check failed: ${checkErr.message}` }), { status: 500 });
+    }
+    if (existingEvent) {
+      return new Response(JSON.stringify({ received: true, duplicate: true }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' }
+      });
     }
 
-    // 2. Fetch matching order
-    const { data: order } = await supabase
+    // 2. Fetch matching order (return 500 on DB error so Paystack retries)
+    const { data: order, error: orderErr } = await supabase
       .from('orders')
       .select('reference, amount_kobo, payment_status')
       .eq('reference', reference)
-      .single();
+      .maybeSingle();
 
+    if (orderErr) {
+      return new Response(JSON.stringify({ error: `Order lookup failed: ${orderErr.message}` }), { status: 500 });
+    }
     if (!order) {
       return new Response(JSON.stringify({ received: true, ignored: 'unknown order' }), {
         status: 200,
@@ -97,7 +99,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    // 3. Apply authoritative status update
+    // 3. Apply authoritative status update FIRST and check for errors
     const now = new Date().toISOString();
     let nextStatus: 'paid' | 'failed' | 'abandoned' | null = null;
 
@@ -112,7 +114,7 @@ Deno.serve(async (req) => {
     }
 
     if (nextStatus && order.payment_status !== 'paid') {
-      await supabase
+      const { error: updateErr } = await supabase
         .from('orders')
         .update({
           payment_status: nextStatus,
@@ -124,6 +126,22 @@ Deno.serve(async (req) => {
           updated_at: now
         })
         .eq('reference', reference);
+
+      if (updateErr) {
+        return new Response(JSON.stringify({ error: `Order update failed: ${updateErr.message}` }), { status: 500 });
+      }
+    }
+
+    // 4. Mark event processed ONLY AFTER order update succeeded
+    const { error: recordErr } = await supabase.from('paystack_webhook_events').insert({
+      event_key: eventKey,
+      event_type: eventType,
+      reference,
+      payload
+    });
+
+    if (recordErr && recordErr.code !== '23505') {
+      return new Response(JSON.stringify({ error: `Could not record webhook event: ${recordErr.message}` }), { status: 500 });
     }
 
     return new Response(JSON.stringify({ received: true, reference, status: nextStatus || order.payment_status }), {

@@ -764,6 +764,17 @@ button { background: none; border: none; cursor: pointer; }
 .payment-status-banner.state-abandoned { border-left-color: var(--stone); background: var(--bone); color: var(--noir); }
 .payment-status-banner.state-pending { border-left-color: var(--noir); background: var(--bone); color: var(--noir); }
 
+.server-confirm-box {
+  padding: 14px;
+  background: var(--bone);
+  border: 1px solid var(--noir);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  font-size: 0.82rem;
+}
+.server-confirm-actions { display: flex; flex-direction: column; gap: 8px; align-items: center; }
+
 /* Mobile & Tablet Drawer */
 .mobile-drawer-backdrop { position: fixed; inset: 0; z-index: 320; background: rgba(24, 24, 23, 0.56); display: flex; }
 .mobile-drawer { width: 320px; max-width: 85vw; height: 100%; background: var(--bone); padding: 24px; display: flex; flex-direction: column; }

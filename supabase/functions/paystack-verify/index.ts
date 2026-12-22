@@ -1,6 +1,6 @@
 // Supabase Edge Function: paystack-verify
-// Verifies a Paystack transaction strictly server-side before updating order status.
-// Required Supabase Secrets: PAYSTACK_SECRET_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+// Verifies a Paystack transaction strictly server-side and checks all DB errors.
+// Required Secrets: PAYSTACK_SECRET_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -9,6 +9,15 @@ const corsHeaders = {
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
   'Access-Control-Allow-Methods': 'POST, OPTIONS'
 };
+
+const REF_PATTERN = /^AWT-(TEST|LIVE)-\d{10,16}-[A-F0-9]{12}$/;
+
+function jsonResponse(payload: unknown, status = 200) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+  });
+}
 
 function mapPaystackStatus(psStatus: string): 'paid' | 'failed' | 'abandoned' | 'pending' {
   switch ((psStatus || '').toLowerCase()) {
@@ -25,16 +34,8 @@ function mapPaystackStatus(psStatus: string): 'paid' | 'failed' | 'abandoned' | 
 }
 
 Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') {
-    return new Response('ok', { headers: corsHeaders });
-  }
-
-  if (req.method !== 'POST') {
-    return new Response(JSON.stringify({ error: 'Method not allowed' }), {
-      status: 405,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-    });
-  }
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
+  if (req.method !== 'POST') return jsonResponse({ error: 'Method not allowed' }, 405);
 
   try {
     const paystackSecret = Deno.env.get('PAYSTACK_SECRET_KEY');
@@ -42,18 +43,12 @@ Deno.serve(async (req) => {
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 
     if (!paystackSecret || !supabaseUrl || !serviceRoleKey) {
-      return new Response(
-        JSON.stringify({ error: 'Server verification credentials are not configured.' }),
-        { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      return jsonResponse({ error: 'Server verification credentials are not configured.' }, 500);
     }
 
     const { reference, client_abandoned } = await req.json();
-    if (!reference || typeof reference !== 'string') {
-      return new Response(JSON.stringify({ error: 'Transaction reference is required.' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      });
+    if (!reference || typeof reference !== 'string' || !REF_PATTERN.test(reference)) {
+      return jsonResponse({ error: 'Invalid transaction reference format.' }, 400);
     }
 
     const supabase = createClient(supabaseUrl, serviceRoleKey);
@@ -63,13 +58,13 @@ Deno.serve(async (req) => {
       .from('orders')
       .select('*')
       .eq('reference', reference)
-      .single();
+      .maybeSingle();
 
-    if (fetchErr || !order) {
-      return new Response(JSON.stringify({ error: 'Order reference not found.' }), {
-        status: 404,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' }
-      });
+    if (fetchErr) {
+      return jsonResponse({ error: `Database error fetching order: ${fetchErr.message}` }, 500);
+    }
+    if (!order) {
+      return jsonResponse({ error: 'Order reference not found.' }, 404);
     }
 
     // 2. Verify transaction directly with Paystack API
@@ -84,29 +79,31 @@ Deno.serve(async (req) => {
 
     if (!psRes.ok || !psData.status || !psData.data) {
       if (client_abandoned && order.payment_status === 'pending') {
-        await supabase
+        const { error: abandErr } = await supabase
           .from('orders')
-          .update({ payment_status: 'abandoned', paystack_status: 'abandoned', updated_at: new Date().toISOString() })
+          .update({
+            payment_status: 'abandoned',
+            paystack_status: 'abandoned',
+            updated_at: new Date().toISOString()
+          })
           .eq('reference', reference);
 
-        return new Response(
-          JSON.stringify({
-            reference,
-            payment_status: 'abandoned',
-            message: 'Payment was closed before completion.'
-          }),
-          { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-        );
+        if (abandErr) {
+          return jsonResponse({ error: `Could not update abandoned order: ${abandErr.message}` }, 500);
+        }
+
+        return jsonResponse({
+          reference,
+          payment_status: 'abandoned',
+          message: 'Payment was closed before completion.'
+        }, 200);
       }
 
-      return new Response(
-        JSON.stringify({
-          reference,
-          payment_status: order.payment_status,
-          message: psData.message || 'Could not verify transaction yet.'
-        }),
-        { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
+      return jsonResponse({
+        reference,
+        payment_status: order.payment_status,
+        message: psData.message || 'Could not verify transaction yet.'
+      }, 200);
     }
 
     const tx = psData.data;
@@ -125,7 +122,7 @@ Deno.serve(async (req) => {
     const finalStatus = order.payment_status === 'paid' ? 'paid' : mappedStatus;
 
     const now = new Date().toISOString();
-    await supabase
+    const { error: updateErr } = await supabase
       .from('orders')
       .update({
         payment_status: finalStatus,
@@ -138,23 +135,21 @@ Deno.serve(async (req) => {
       })
       .eq('reference', reference);
 
-    return new Response(
-      JSON.stringify({
-        reference,
-        payment_status: finalStatus,
-        paystack_status: tx.status,
-        currency: 'NGN',
-        total_ngn: order.total_ngn,
-        channel: tx.channel || null,
-        gateway_response: tx.gateway_response || null,
-        environment: order.environment
-      }),
-      { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    if (updateErr) {
+      return jsonResponse({ error: `Database error updating order: ${updateErr.message}` }, 500);
+    }
+
+    return jsonResponse({
+      reference,
+      payment_status: finalStatus,
+      paystack_status: tx.status,
+      currency: 'NGN',
+      total_ngn: order.total_ngn,
+      channel: tx.channel || null,
+      gateway_response: tx.gateway_response || null,
+      environment: order.environment
+    }, 200);
   } catch (err) {
-    return new Response(
-      JSON.stringify({ error: err instanceof Error ? err.message : 'Verification error.' }),
-      { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-    );
+    return jsonResponse({ error: err instanceof Error ? err.message : 'Verification error.' }, 500);
   }
 });

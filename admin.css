@@ -108,11 +108,48 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
 
 .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--noir); color: var(--bone); padding: 12px 22px; font-size: 0.82rem; border-left: 3px solid var(--oxide); z-index: 100; }
 
+/* Admin Role Warning */
+.role-warning {
+  margin-bottom: 20px;
+  padding: 14px 18px;
+  background: #f9ebe9;
+  border: 1px solid var(--oxide);
+  color: var(--noir);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
+/* Read-Only Orders Panel */
+.orders-panel { margin-top: 24px; }
+.orders-head { flex-wrap: wrap; }
+.orders-controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.inline-select { width: auto; min-width: 140px; padding: 7px 10px !important; font-size: 0.8rem !important; }
+.orders-list { display: flex; flex-direction: column; gap: 16px; max-height: 760px; overflow-y: auto; }
+.order-card { border: 1px solid var(--border); padding: 16px 18px; background: #fcfbf9; display: flex; flex-direction: column; gap: 12px; }
+.order-card-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+.order-ref-group { display: flex; flex-direction: column; gap: 4px; }
+.order-ref { font-family: var(--font-mono); font-size: 0.82rem; font-weight: 500; color: var(--noir); word-break: break-all; }
+.order-date { font-family: var(--font-mono); font-size: 0.68rem; color: var(--muted); }
+.order-badges { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.status-pill { font-family: var(--font-mono); font-size: 0.64rem; letter-spacing: 0.1em; text-transform: uppercase; padding: 4px 9px; border: 1px solid var(--border); }
+.status-pill.status-paid { background: #e8f3ec; color: #1f5133; border-color: #2b593f; }
+.status-pill.status-pending { background: #f6f0e1; color: #6e5214; border-color: #b48a2c; }
+.status-pill.status-failed { background: #f9ebe9; color: var(--oxide); border-color: var(--oxide); }
+.status-pill.status-abandoned { background: #efede8; color: var(--muted); border-color: var(--stone); }
+.env-pill { font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase; padding: 3px 7px; background: var(--noir); color: var(--bone); }
+.order-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; font-size: 0.82rem; }
+.order-block-label { font-family: var(--font-mono); font-size: 0.64rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 4px; }
+.order-items-list { list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 0.8rem; }
+.order-totals { font-family: var(--font-mono); font-size: 0.78rem; display: flex; flex-direction: column; gap: 3px; }
+.order-total-main { font-weight: 600; font-size: 0.88rem; color: var(--noir); margin-top: 4px; }
+
 @media (max-width: 960px) {
   .dash-grid { grid-template-columns: 1fr; }
+  .order-grid { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 560px) {
   .two-col, .three-col { grid-template-columns: 1fr; }
   .panel { padding: 18px; }
+  .dash-top-actions { flex-wrap: wrap; }
 }

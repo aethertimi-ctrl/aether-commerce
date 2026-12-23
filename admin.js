@@ -108,6 +108,9 @@ const productFormMsg = document.getElementById('productFormMsg');
 const liveCount = document.getElementById('liveCount');
 const adminSearch = document.getElementById('adminSearch');
 const inventoryList = document.getElementById('inventoryList');
+const bulkUploadCsvBtn = document.getElementById('bulkUploadCsvBtn');
+const csvUploadInput = document.getElementById('csvUploadInput');
+const csvImportStatus = document.getElementById('csvImportStatus');
 const importSamplesBtn = document.getElementById('importSamplesBtn');
 const refreshBtn = document.getElementById('refreshBtn');
 const newProductScrollBtn = document.getElementById('newProductScrollBtn');
@@ -403,6 +406,245 @@ newProductScrollBtn.addEventListener('click', () => {
   document.getElementById('editorPanel').scrollIntoView({ behavior: 'smooth' });
   prodName.focus();
 });
+
+// RFC-4180 CSV Parser (supports quoted commas, escaped quotes, CRLF/LF, UTF-8 BOM)
+function parseCsvText(rawText) {
+  const text = String(rawText || '').replace(/^\uFEFF/, '');
+  const rows = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          field += '"';
+          i++;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        field += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(field.trim());
+      field = '';
+    } else if (ch === '\r') {
+      if (text[i + 1] === '\n') i++;
+      row.push(field.trim());
+      rows.push(row);
+      row = [];
+      field = '';
+    } else if (ch === '\n') {
+      row.push(field.trim());
+      rows.push(row);
+      row = [];
+      field = '';
+    } else {
+      field += ch;
+    }
+  }
+  if (field.length > 0 || row.length > 0) {
+    row.push(field.trim());
+    rows.push(row);
+  }
+  return rows.filter((r) => r.some((cell) => cell !== ''));
+}
+
+function splitList(val) {
+  return String(val || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function setCsvStatus(msg, tone = '') {
+  if (!csvImportStatus) return;
+  if (!msg) {
+    csvImportStatus.hidden = true;
+    csvImportStatus.textContent = '';
+    csvImportStatus.className = 'csv-status';
+    return;
+  }
+  csvImportStatus.textContent = String(msg);
+  csvImportStatus.className = tone ? `csv-status ${tone}` : 'csv-status';
+  csvImportStatus.hidden = false;
+}
+
+if (bulkUploadCsvBtn && csvUploadInput) {
+  bulkUploadCsvBtn.addEventListener('click', () => {
+    csvUploadInput.value = '';
+    csvUploadInput.click();
+  });
+
+  csvUploadInput.addEventListener('change', async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    setCsvStatus('Reading CSV file...');
+
+    try {
+      const text = await file.text();
+      const rows = parseCsvText(text);
+      if (rows.length < 2) {
+        throw new Error('CSV file must include a header row and at least one product row.');
+      }
+
+      const headers = rows[0].map((h) => h.toLowerCase().trim());
+      const idxOf = (col) => headers.indexOf(col);
+      const getVal = (r, col) => {
+        const idx = idxOf(col);
+        return idx >= 0 && idx < r.length ? r[idx].trim() : '';
+      };
+
+      const validPayloads = [];
+      const rowErrors = [];
+      let skippedBlank = 0;
+
+      for (let i = 1; i < rows.length; i++) {
+        const r = rows[i];
+        const lineNum = i + 1;
+        const name = getVal(r, 'name');
+        const priceRaw = getVal(r, 'price_usd') || getVal(r, 'price');
+
+        // Skip unfilled template rows cleanly
+        if (!name && !priceRaw) {
+          skippedBlank++;
+          continue;
+        }
+
+        const sku = getVal(r, 'sku');
+        const price = Number(priceRaw);
+        const categoryRaw = getVal(r, 'category').toLowerCase();
+        const category = categoryRaw === 'sneakers' ? 'sneakers' : categoryRaw === 'clothing' ? 'clothing' : '';
+        const subCategory = getVal(r, 'sub_category');
+
+        if (!name || !sku || !Number.isFinite(price) || price <= 0 || !category || !subCategory) {
+          rowErrors.push(`Row ${lineNum}: requires valid sku, name, price_usd (>0), category (clothing/sneakers), and sub_category.`);
+          continue;
+        }
+
+        const validSubs = category === 'sneakers' ? SNEAKER_SUBS : CLOTHING_SUBS;
+        const matchedSub = validSubs.find((s) => s.toLowerCase() === subCategory.toLowerCase()) || subCategory;
+
+        const availRaw = getVal(r, 'availability').toLowerCase();
+        const availability = ['in-stock', 'limited', 'sold-out'].includes(availRaw) ? availRaw : 'in-stock';
+
+        const badgeToneRaw = getVal(r, 'badge_type').toLowerCase();
+        const badgeType = ['oxide', 'noir', 'stone'].includes(badgeToneRaw) ? badgeToneRaw : '';
+
+        const allSizes = category === 'sneakers' ? SNEAKER_SIZES : CLOTHING_SIZES;
+        const parsedAvailSizes = splitList(getVal(r, 'available_sizes'));
+        const defaultSizes = category === 'sneakers'
+          ? ['EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44']
+          : ['S', 'M', 'L', 'XL'];
+        const availableSizes =
+          availability === 'sold-out'
+            ? []
+            : parsedAvailSizes.length
+              ? parsedAvailSizes
+              : defaultSizes;
+
+        const edits = splitList(getVal(r, 'edits')).map((t) => t.toLowerCase());
+        const colors = splitList(getVal(r, 'colors'));
+        const rawPhotos = [
+          getVal(r, 'photo_1'),
+          getVal(r, 'photo_2'),
+          getVal(r, 'photo_3'),
+          ...splitList(getVal(r, 'images'))
+        ].filter(Boolean);
+        const images = rawPhotos.length
+          ? rawPhotos.map((u) => sanitizeUrl(u))
+          : [FALLBACK_IMG];
+
+        const lookbookRaw = getVal(r, 'lookbook').toLowerCase();
+        const lookbook = ['true', '1', 'yes', 'y'].includes(lookbookRaw);
+        const sortOrderRaw = Number(getVal(r, 'sort_order'));
+        const sortOrder = Number.isInteger(sortOrderRaw) && sortOrderRaw >= 0 ? sortOrderRaw : i;
+
+        const rawId = getVal(r, 'id');
+        const id = rawId || `aw-${sku.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `${Date.now()}-${i}`}`;
+
+        validPayloads.push({
+          id,
+          sku,
+          name,
+          category,
+          sub_category: matchedSub,
+          edits,
+          price: Math.round(price),
+          badge: getVal(r, 'badge'),
+          badge_type: badgeType,
+          availability,
+          colors: colors.length ? colors : ['Noir'],
+          all_sizes: allSizes,
+          available_sizes: availableSizes,
+          specs: getVal(r, 'specs'),
+          images,
+          description: getVal(r, 'description'),
+          lookbook,
+          sort_order: sortOrder
+        });
+      }
+
+      if (!validPayloads.length) {
+        throw new Error(
+          rowErrors.length
+            ? rowErrors.slice(0, 3).join(' ')
+            : 'No completed product rows found in the CSV. Fill in at least name, sku, and price_usd.'
+        );
+      }
+
+      const confirmMsg =
+        `Upload ${validPayloads.length} product(s) from "${file.name}" to your live Supabase store?` +
+        (skippedBlank ? `\n(${skippedBlank} empty template row(s) will be skipped.)` : '') +
+        (rowErrors.length ? `\n(${rowErrors.length} invalid row(s) will be skipped.)` : '') +
+        '\nExisting product IDs will be updated.';
+
+      if (!window.confirm(confirmMsg)) {
+        setCsvStatus('');
+        return;
+      }
+
+      bulkUploadCsvBtn.disabled = true;
+      bulkUploadCsvBtn.textContent = 'Uploading CSV...';
+      setCsvStatus(`Uploading ${validPayloads.length} product(s) to Supabase...`);
+
+      const res = await fetch(`${CFG.url}/rest/v1/${CFG.table}?on_conflict=id`, {
+        method: 'POST',
+        headers: authHeaders({
+          'Content-Type': 'application/json',
+          Prefer: 'resolution=merge-duplicates,return=representation'
+        }),
+        body: JSON.stringify(validPayloads)
+      });
+
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(res.status === 403 ? 'Admin role required to bulk-upload products.' : (err.message || `HTTP ${res.status}`));
+      }
+
+      const summary =
+        `Uploaded ${validPayloads.length} product(s) live from "${file.name}".` +
+        (skippedBlank ? ` Skipped ${skippedBlank} blank row(s).` : '') +
+        (rowErrors.length ? ` Skipped ${rowErrors.length} invalid row(s): ${rowErrors.slice(0, 2).join(' ')}` : '');
+
+      setCsvStatus(summary, 'ok');
+      showToast(`Bulk uploaded ${validPayloads.length} product(s).`);
+      fetchInventory();
+    } catch (err) {
+      setCsvStatus(`CSV upload failed: ${err.message}`, 'err');
+      showToast('CSV upload failed.');
+    } finally {
+      bulkUploadCsvBtn.disabled = false;
+      bulkUploadCsvBtn.textContent = 'Bulk Upload CSV';
+      csvUploadInput.value = '';
+    }
+  });
+}
 
 // Admin-Only Sample Product Importer
 importSamplesBtn.addEventListener('click', async () => {

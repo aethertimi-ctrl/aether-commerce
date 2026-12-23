@@ -1,0 +1,20 @@
+Column Name,Studio Admin Field,Required,Allowed Values / Format,Example
+id,Product ID (internal slug),Auto / Optional,"Unique lowercase slug (no spaces)",aw-005
+sku,SKU / Lot Code,Yes,"Unique lot or SKU code",AW—005
+name,Product Name,Yes,"Full display title of the wear or sneaker",Heavyweight Boxy Hoodie
+price_usd,Price ($),Yes,"Whole number in USD (converted to NGN on server using Store Settings rate)",185
+category,Department,Yes,"clothing | sneakers",clothing
+sub_category,Style,Yes,"Clothing: T-shirts, Hoodies, Sweatshirts, Jeans, Trousers, Shorts, Jackets, Tracksuits | Sneakers: Lifestyle, Running, Basketball, Casual, High-top, Low-top",Hoodies
+availability,Stock Status,Yes,"in-stock | limited | sold-out",in-stock
+badge,Badge Label,No,"Short uppercase tag (or leave blank)",520 GSM
+badge_type,Badge Tone,No,"oxide | noir | stone | (blank for none)",oxide
+available_sizes,Available Sizes,Yes,"Comma-separated. Clothing: XS, S, M, L, XL, XXL | Sneakers: EU 36, EU 37, EU 38, EU 39, EU 40, EU 41, EU 42, EU 43, EU 44, EU 45, EU 46","S, M, L, XL"
+edits,Collection Tags,No,"Comma-separated from: new, limited, bestsellers, outerwear, essentials, sneakers","new, essentials, bestsellers"
+colors,Colours,Yes,"Comma-separated colourways","Noir, Bone, Stone"
+specs,Material / Specs,No,"Short uppercase material/fit highlights separated by ·",520 GSM ORGANIC FLEECE · BOXY FIT
+description,Description,No,"1–2 sentence product description","Structured 520 GSM brushed organic fleece hoodie cut in a cropped boxy silhouette."
+photo_1,Product Photo 1 (Main),Yes,"Image filename or public Supabase Storage URL",./public/brand/studio/hoodie-noir.jpg
+photo_2,Product Photo 2 (Hover/Angle),No,"Optional second image filename or URL",./public/brand/studio/lookbook-01.jpg
+photo_3,Product Photo 3 (Detail),No,"Optional third image filename or URL",
+lookbook,Feature in Shop the Look,No,"TRUE | FALSE",TRUE
+sort_order,Display Order,No,"Whole number (lower numbers appear first)",1

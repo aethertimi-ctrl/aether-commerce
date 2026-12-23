@@ -54,7 +54,10 @@ button { background: none; border: none; cursor: pointer; }
 /* Dashboard */
 .dash-top { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 24px; flex-wrap: wrap; }
 .dash-top h2 { font-family: var(--font-display); font-size: 2.3rem; font-weight: 500; margin-top: 4px; }
-.dash-top-actions { display: flex; gap: 10px; }
+.dash-top-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.csv-status { margin: -12px 0 20px; padding: 11px 14px; font-size: 0.82rem; border: 1px solid var(--border); background: var(--white); }
+.csv-status.ok { border-color: #2b593f; background: #edf6f0; color: #1f5133; }
+.csv-status.err { border-color: var(--oxide); background: #f9ebe9; color: var(--oxide); }
 
 .dash-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 24px; align-items: start; }
 .panel { background: var(--white); border: 1px solid var(--border); padding: 28px; }

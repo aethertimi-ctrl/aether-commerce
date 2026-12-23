@@ -4,7 +4,7 @@
    - Live Supabase inventory only (no fake sample fallback on customer site)
    - Bag price & availability sync against live products
    - Country-to-delivery-zone validation (Local=Nigeria, Africa, International=WhatsApp)
-   - Server-authoritative Paystack NGN Test Mode checkout + server total preview
+   - Server-authoritative Paystack NGN checkout (mode shown from server) + server total preview
    - Real Supabase newsletter_subscribers storage with duplicate handling
    ========================================================================== */
 
@@ -74,11 +74,15 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
+// Returns a RAW (unescaped) URL, or the fallback if the URL is not an allowed
+// scheme. Callers must escapeHtml() it exactly once when building HTML strings;
+// DOM property assignments (img.src = ...) use it directly.
 function sanitizeUrl(url, fallback = './public/brand/studio/aw01-obsidian.jpg') {
   const raw = String(url ?? '').trim();
   if (!raw) return fallback;
-  if (/^(\.\/|\/|https?:\/\/)/i.test(raw)) {
-    return escapeHtml(raw);
+  // Allowed: ./relative, /root-relative (not protocol-relative // or /\), https?://
+  if (/^\.\//.test(raw) || /^\/(?![\/\\])/.test(raw) || /^https?:\/\//i.test(raw)) {
+    return raw;
   }
   return fallback;
 }
@@ -1004,10 +1008,10 @@ function renderOrderReview() {
         `International orders are currently valid only via WhatsApp (${STORE_CONFIG.whatsappDisplay}). Tap below to send your order summary for international payment & DHL dispatch details.`
       );
     } else {
-      strong.textContent = 'Paystack Test Mode (₦ NGN): ';
+      strong.textContent = 'Paystack (₦ NGN): ';
       checkoutPolicyNote.append(
         strong,
-        `Pay online in Naira via Paystack Test Mode (totals verified server-side before payment opens) or order via WhatsApp (${STORE_CONFIG.whatsappDisplay}).`
+        `Pay online in Naira via Paystack (totals verified server-side before payment opens) or order via WhatsApp (${STORE_CONFIG.whatsappDisplay}).`
       );
     }
   }
@@ -1180,10 +1184,10 @@ async function verifyPaystackTransaction(reference, clientAbandoned = false) {
     if (!res.ok) throw new Error(data.error || 'Could not verify payment.');
 
     if (data.payment_status === 'paid') {
-      const envTag = data.environment === 'live' ? 'LIVE' : 'TEST MODE';
+      const envTag = data.environment === 'live' ? 'LIVE' : data.environment === 'test' ? 'TEST MODE' : '';
       setPaymentBanner(
         'paid',
-        `Payment Confirmed (${envTag})`,
+        envTag ? `Payment Confirmed (${envTag})` : 'Payment Confirmed',
         `Reference: ${data.reference} · Verified Total: ${fmtNgn(data.total_ngn)}. Thank you for shopping AETHER WEARS.`
       );
       state.cart = [];
@@ -1286,7 +1290,8 @@ if (paystackCheckoutBtn) {
       `;
 
       setPaymentBanner(null);
-      serverConfirmText.textContent = `Reference ${data.reference} · Total to pay: ${fmtNgn(data.total_ngn)} (${data.mode === 'live' ? 'LIVE' : 'TEST MODE'}).`;
+      const serverMode = data.mode === 'live' ? 'LIVE' : data.mode === 'test' ? 'TEST MODE' : '';
+      serverConfirmText.textContent = `Reference ${data.reference} · Total to pay: ${fmtNgn(data.total_ngn)}${serverMode ? ` (${serverMode})` : ''}.`;
       confirmOpenPaystackBtn.textContent = `Confirm & Pay ${fmtNgn(data.total_ngn)} on Paystack`;
       serverConfirmBox.hidden = false;
       confirmOpenPaystackBtn.focus();
@@ -1294,7 +1299,7 @@ if (paystackCheckoutBtn) {
       setPaymentBanner('failed', 'Unable to Start Paystack', err.message || 'Server rejected order.');
     } finally {
       paystackCheckoutBtn.disabled = state.inventoryStatus !== 'ready' || state.cart.length === 0 || state.deliveryZone === 'international';
-      paystackCheckoutBtn.textContent = 'Pay in NGN — Paystack (Test Mode)';
+      paystackCheckoutBtn.textContent = 'Pay in NGN — Paystack';
     }
   });
 }

@@ -58,6 +58,7 @@
         </div>
         <div class="dash-top-actions">
           <a href="./templates/aether-wears-product-template.csv" download="aether-wears-product-template.csv" class="btn btn-outline btn-sm" id="downloadCsvBtn">Download CSV Template</a>
+          <a href="./templates/aether-wears-parameter-guide.csv" download="aether-wears-parameter-guide.csv" class="btn btn-outline btn-sm" id="downloadGuideBtn">Download Guide &amp; Examples</a>
           <button type="button" class="btn btn-outline btn-sm" id="bulkUploadCsvBtn">Bulk Upload CSV</button>
           <input type="file" id="csvUploadInput" accept=".csv,text/csv" hidden />
           <button type="button" class="btn btn-outline btn-sm" id="importSamplesBtn">Import Sample Products</button>
@@ -65,7 +66,7 @@
           <button type="button" class="btn btn-noir btn-sm" id="newProductScrollBtn">+ Add Product</button>
         </div>
       </div>
-      <p class="csv-status" id="csvImportStatus" aria-live="polite" hidden></p>
+      <div class="csv-status" id="csvImportStatus" role="status" aria-live="polite" hidden></div>
 
       <!-- Volatile Delivery Fees, Currency Rates & WhatsApp Settings Panel -->
       <div class="panel" style="margin-bottom: 24px;">
@@ -279,6 +280,7 @@
 
   <script src="./supabase-config.js" defer></script>
   <script src="./sample-products.js" defer></script>
+  <script src="./csv-import.js" defer></script>
   <script src="./admin.js" defer></script>
 </body>
 </html>

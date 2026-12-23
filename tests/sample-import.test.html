@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AETHER WEARS — Sample Import Tests</title>
+  <style>
+    body { font-family: monospace; padding: 20px; }
+    .pass { color: #1f5133; }
+    .fail { color: #873f39; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>Sample Import Non-Overwrite Tests</h1>
+  <pre id="out"></pre>
+  <p id="summary"></p>
+
+  <script src="../sample-products.js"></script>
+  <script>
+    const out = [];
+    let passed = 0;
+    let failed = 0;
+    function check(name, cond, detail) {
+      if (cond) { passed++; out.push(`PASS  ${name}`); }
+      else { failed++; out.push(`FAIL  ${name}${detail ? ' -> ' + detail : ''}`); }
+    }
+
+    // Simulates PostgREST POST /rest/v1/products?on_conflict=id with Prefer: resolution=ignore-duplicates,return=representation
+    function simulatePostgrestUpsert(db, incoming, preferHeader) {
+      const ignoreDupes = preferHeader.includes('resolution=ignore-duplicates');
+      const inserted = [];
+      for (const item of incoming) {
+        const existingIdx = db.findIndex((p) => p.id === item.id);
+        if (existingIdx >= 0) {
+          if (!ignoreDupes) {
+            db[existingIdx] = { ...item };
+            inserted.push(db[existingIdx]);
+          }
+        } else {
+          db.push({ ...item });
+          inserted.push({ ...item });
+        }
+      }
+      return inserted;
+    }
+
+    const samples = window.AETHER_SAMPLE_PRODUCTS;
+    check('Sample catalogue loaded (4 items)', Array.isArray(samples) && samples.length === 4);
+
+    // Pre-existing edited product with same ID as samples[0]
+    const db = [
+      { ...samples[0], name: 'EDITED CUSTOM NAME', price: 999 }
+    ];
+
+    const prefer = 'resolution=ignore-duplicates,return=representation';
+    const inserted = simulatePostgrestUpsert(db, samples, prefer);
+    const added = inserted.length;
+    const skipped = Math.max(0, samples.length - added);
+
+    check('Only missing 3 products inserted', added === 3, `added=${added}`);
+    check('1 existing product skipped', skipped === 1, `skipped=${skipped}`);
+    check('Edited product name kept unchanged', db[0].name === 'EDITED CUSTOM NAME', db[0].name);
+    check('Edited product price kept unchanged', db[0].price === 999, String(db[0].price));
+
+    // Re-importing when all 4 already exist adds 0 and skips 4
+    const inserted2 = simulatePostgrestUpsert(db, samples, prefer);
+    check('Second import adds 0 and skips 4', inserted2.length === 0 && (samples.length - inserted2.length) === 4);
+
+    document.getElementById('out').textContent = out.join('\n');
+    const summary = document.getElementById('summary');
+    summary.textContent = `RESULT: ${passed} passed, ${failed} failed`;
+    summary.className = failed ? 'fail' : 'pass';
+  </script>
+</body>
+</html>

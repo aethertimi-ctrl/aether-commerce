@@ -537,14 +537,14 @@ if (bulkUploadCsvBtn && csvUploadInput) {
   });
 }
 
-// Admin-Only Sample Product Importer
+// Admin-Only Sample Product Importer (inserts only missing IDs; never overwrites existing products)
 importSamplesBtn.addEventListener('click', async () => {
   const samples = Array.isArray(window.AETHER_SAMPLE_PRODUCTS) ? window.AETHER_SAMPLE_PRODUCTS : [];
   if (!samples.length) {
     showToast('Sample catalogue file not loaded.');
     return;
   }
-  if (!window.confirm(`Import ${samples.length} sample products into your live Supabase catalogue? Existing IDs will be updated.`)) {
+  if (!window.confirm(`Import up to ${samples.length} sample product(s) into your live Supabase catalogue? Existing products with matching IDs will be kept unchanged.`)) {
     return;
   }
 
@@ -555,7 +555,7 @@ importSamplesBtn.addEventListener('click', async () => {
       method: 'POST',
       headers: authHeaders({
         'Content-Type': 'application/json',
-        Prefer: 'resolution=merge-duplicates,return=representation'
+        Prefer: 'resolution=ignore-duplicates,return=representation'
       }),
       body: JSON.stringify(samples)
     });
@@ -563,9 +563,20 @@ importSamplesBtn.addEventListener('click', async () => {
       const err = await res.json().catch(() => ({}));
       throw new Error(res.status === 403 ? 'Admin role required to import products.' : (err.message || `HTTP ${res.status}`));
     }
-    showToast(`Imported ${samples.length} sample products.`);
+    const inserted = await res.json().catch(() => []);
+    const added = Array.isArray(inserted) ? inserted.length : 0;
+    const skipped = Math.max(0, samples.length - added);
+    const summary =
+      added === 0
+        ? `No sample products added — all ${skipped} sample ID(s) already exist and were left unchanged.`
+        : skipped === 0
+          ? `Imported ${added} sample product(s).`
+          : `Imported ${added} new sample product(s); skipped ${skipped} existing product(s) without overwriting.`;
+    setCsvStatus(summary, 'ok');
+    showToast(summary);
     fetchInventory();
   } catch (err) {
+    setCsvStatus(`Sample import failed: ${err.message}`, 'err');
     showToast(`Import failed: ${err.message}`);
   } finally {
     importSamplesBtn.disabled = false;

@@ -28,11 +28,24 @@ const PROMO_CODES: Record<string, number> = {
   AETHER10: 0.1
 };
 
-function jsonResponse(payload: unknown, status = 200) {
+const RATE_LIMIT_MAX_ATTEMPTS = 5;
+const RATE_LIMIT_WINDOW_SECONDS = 600; // 10 minutes
+
+function jsonResponse(payload: unknown, status = 200, extraHeaders: Record<string, string> = {}) {
   return new Response(JSON.stringify(payload), {
     status,
-    headers: { ...corsHeaders, 'Content-Type': 'application/json' }
+    headers: { ...corsHeaders, 'Content-Type': 'application/json', ...extraHeaders }
   });
+}
+
+function getClientIp(req: Request): string {
+  const cfIp = req.headers.get('cf-connecting-ip');
+  if (cfIp && cfIp.trim()) return cfIp.trim();
+  const xff = req.headers.get('x-forwarded-for');
+  if (xff && xff.trim()) return xff.split(',')[0].trim();
+  const realIp = req.headers.get('x-real-ip');
+  if (realIp && realIp.trim()) return realIp.trim();
+  return 'unknown';
 }
 
 function generateReference(isTest: boolean): string {
@@ -126,6 +139,31 @@ Deno.serve(async (req) => {
 
     const supabase = createClient(supabaseUrl, serviceRoleKey);
 
+    // 3b. Cross-instance rate limit (per IP and per email: 5 attempts / 10 minutes)
+    const clientIp = getClientIp(req);
+    const { data: rlData, error: rlErr } = await supabase.rpc('check_checkout_rate_limit', {
+      p_ip: clientIp,
+      p_email: cleanEmail,
+      p_max_attempts: RATE_LIMIT_MAX_ATTEMPTS,
+      p_window_seconds: RATE_LIMIT_WINDOW_SECONDS
+    });
+    if (rlErr) {
+      return jsonResponse({ error: `Rate limit check failed: ${rlErr.message}` }, 500);
+    }
+    const rlRow = Array.isArray(rlData) ? rlData[0] : rlData;
+    if (rlRow && rlRow.allowed === false) {
+      const retrySec = Number(rlRow.retry_after_seconds) || RATE_LIMIT_WINDOW_SECONDS;
+      const waitMins = Math.max(1, Math.ceil(retrySec / 60));
+      return jsonResponse(
+        {
+          error: `Too many checkout attempts. Please wait about ${waitMins} minute${waitMins === 1 ? '' : 's'} and try again.`,
+          retry_after_seconds: retrySec
+        },
+        429,
+        { 'Retry-After': String(retrySec) }
+      );
+    }
+
     // 4. Load live products & store_settings from Supabase
     const uniqueIds = Array.from(new Set(requestedItems.map((i) => i.id)));
     const [prodRes, settingsRes] = await Promise.all([
@@ -193,9 +231,29 @@ Deno.serve(async (req) => {
       });
     }
 
+    const isTestMode = paystackSecret.startsWith('sk_test_');
+    const currentEnv = isTestMode ? 'test' : 'live';
+
     const cleanPromo = promo_code ? String(promo_code).trim().toUpperCase() : null;
     if (cleanPromo && !(cleanPromo in PROMO_CODES)) {
       return jsonResponse({ error: `Invalid promo code: ${cleanPromo}` }, 400);
+    }
+
+    // Enforce first-order-only rule for AETHER10 (case-insensitive email, same env, paid orders only)
+    if (cleanPromo === 'AETHER10') {
+      const { data: alreadyOrdered, error: promoErr } = await supabase.rpc('has_paid_order', {
+        p_email: cleanEmail,
+        p_env: currentEnv
+      });
+      if (promoErr) {
+        return jsonResponse({ error: `Could not verify promo eligibility: ${promoErr.message}` }, 500);
+      }
+      if (alreadyOrdered === true) {
+        return jsonResponse(
+          { error: 'AETHER10 is valid for your first order only. This email already has a completed order.' },
+          400
+        );
+      }
     }
 
     const discountRate = cleanPromo ? PROMO_CODES[cleanPromo] : 0;
@@ -212,14 +270,13 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'Calculated order total must be greater than zero.' }, 400);
     }
 
-    const isTestMode = paystackSecret.startsWith('sk_test_');
     const reference = generateReference(isTestMode);
     const amountKobo = totalNgn * 100;
 
     // 6. Store pending order with strictly server-calculated values
     const { error: insertError } = await supabase.from('orders').insert({
       reference,
-      environment: isTestMode ? 'test' : 'live',
+      environment: currentEnv,
       currency: 'NGN',
       customer_name: cleanName,
       customer_email: cleanEmail,

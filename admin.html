@@ -57,11 +57,15 @@
           <h2>Product Manager</h2>
         </div>
         <div class="dash-top-actions">
+          <a href="./templates/aether-wears-product-template.csv" download="aether-wears-product-template.csv" class="btn btn-outline btn-sm" id="downloadCsvBtn">Download CSV Template</a>
+          <button type="button" class="btn btn-outline btn-sm" id="bulkUploadCsvBtn">Bulk Upload CSV</button>
+          <input type="file" id="csvUploadInput" accept=".csv,text/csv" hidden />
           <button type="button" class="btn btn-outline btn-sm" id="importSamplesBtn">Import Sample Products</button>
           <button type="button" class="btn btn-outline btn-sm" id="refreshBtn">Refresh</button>
           <button type="button" class="btn btn-noir btn-sm" id="newProductScrollBtn">+ Add Product</button>
         </div>
       </div>
+      <p class="csv-status" id="csvImportStatus" aria-live="polite" hidden></p>
 
       <!-- Volatile Delivery Fees, Currency Rates & WhatsApp Settings Panel -->
       <div class="panel" style="margin-bottom: 24px;">

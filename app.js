@@ -312,8 +312,8 @@ function buildProductCardHTML(p) {
   const safeId = escapeHtml(p.id);
   const safeName = escapeHtml(p.name);
   const safeBadge = escapeHtml(p.badge);
-  const safeImg0 = sanitizeUrl(p.images[0]);
-  const safeImg1 = p.images[1] ? sanitizeUrl(p.images[1]) : '';
+  const safeImg0 = escapeHtml(sanitizeUrl(p.images[0]));
+  const safeImg1 = p.images[1] ? escapeHtml(sanitizeUrl(p.images[1])) : '';
   const badgeCls = p.badgeType === 'oxide' ? 'badge-oxide' : p.badgeType === 'stone' ? 'badge-stone' : '';
   const secondImg = safeImg1
     ? `<img src="${safeImg1}" alt="" class="img-secondary" loading="lazy" aria-hidden="true" />`
@@ -650,7 +650,7 @@ function openProductDetail(productId) {
 
   modalThumbs.innerHTML = product.images
     .map((src, i) => {
-      const safeSrc = sanitizeUrl(src);
+      const safeSrc = escapeHtml(sanitizeUrl(src));
       return `
         <button type="button" class="modal-thumb ${i === 0 ? 'active' : ''}" data-thumb-src="${safeSrc}" aria-label="View angle ${i + 1}">
           <img src="${safeSrc}" alt="${escapeHtml(product.name)} view ${i + 1}" />
@@ -704,7 +704,7 @@ function openProductDetail(productId) {
     .map(
       (r) => `
       <button type="button" class="related-card" data-related-id="${escapeHtml(r.id)}">
-        <img src="${sanitizeUrl(r.images[0])}" alt="${escapeHtml(r.name)}" loading="lazy" />
+        <img src="${escapeHtml(sanitizeUrl(r.images[0]))}" alt="${escapeHtml(r.name)}" loading="lazy" />
         <span>${escapeHtml(r.name)}</span>
         <strong>${escapeHtml(fmt(r.price))}</strong>
       </button>
@@ -905,7 +905,7 @@ function renderCart() {
         const safeName = escapeHtml(item.name);
         return `
           <div class="bag-item">
-            <img src="${sanitizeUrl(item.image)}" alt="${safeName}" />
+            <img src="${escapeHtml(sanitizeUrl(item.image))}" alt="${safeName}" />
             <div>
               <div class="bag-item-top">
                 <span>${safeName}</span>
@@ -1517,6 +1517,7 @@ async function syncLiveProductsFromSupabase() {
     if (!Array.isArray(rows) || rows.length === 0) {
       PRODUCTS = [];
       state.inventoryStatus = 'empty';
+      reconcileCartWithLiveProducts();
     } else {
       PRODUCTS = rows.map(mapSupabaseProduct);
       state.inventoryStatus = 'ready';
@@ -1547,10 +1548,13 @@ async function syncStoreSettingsFromSupabase() {
     if (!Array.isArray(rows) || !rows.length) return;
     const s = rows[0];
     if (s.whatsapp_number) {
-      STORE_CONFIG.whatsappNumber = String(s.whatsapp_number);
-      if (directWhatsappBtn) {
-        const msg = encodeURIComponent(`Hello ${STORE_CONFIG.brandName}, I would like sizing or availability assistance.`);
-        directWhatsappBtn.href = `https://wa.me/${STORE_CONFIG.whatsappNumber}?text=${msg}`;
+      const cleanWa = String(s.whatsapp_number).replace(/[^0-9]/g, '');
+      if (cleanWa) {
+        STORE_CONFIG.whatsappNumber = cleanWa;
+        if (directWhatsappBtn) {
+          const msg = encodeURIComponent(`Hello ${STORE_CONFIG.brandName}, I would like sizing or availability assistance.`);
+          directWhatsappBtn.href = `https://wa.me/${STORE_CONFIG.whatsappNumber}?text=${msg}`;
+        }
       }
     }
     if (s.delivery_local_usd != null) STORE_CONFIG.deliveryFees.local = Number(s.delivery_local_usd);

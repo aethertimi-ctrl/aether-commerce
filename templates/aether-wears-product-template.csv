@@ -1,19 +1,1 @@
 id,sku,name,price_usd,category,sub_category,availability,badge,badge_type,available_sizes,edits,colors,specs,description,photo_1,photo_2,photo_3,lookbook,sort_order
-aw-low-01,AW—001,AW-01 Obsidian Low-Top,320,sneakers,Low-top,in-stock,LOT 04,oxide,"EU 39, EU 40, EU 41, EU 42, EU 43, EU 44","new, sneakers, limited, bestsellers","Noir / Bone, Triple Bone, Stone Grey",ITALIAN MATTE CALFSKIN · BONE CUPSOLE · WAXED LACES,"Architectural low-top crafted with matte obsidian calfskin, sculpted bone cupsole, and tonal waxed laces.",./public/brand/studio/aw01-obsidian.jpg,./public/brand/studio/lookbook-01.jpg,,TRUE,1
-aw-hoodie-02,AW—002,Heavyweight Boxy Hoodie,185,clothing,Hoodies,in-stock,520 GSM,noir,"S, M, L, XL","new, essentials, bestsellers","Washed Noir, Bone, Oxide Wash",520 GSM ORGANIC FLEECE · DROPPED SHOULDER · DOUBLE HOOD,"Structured 520 GSM brushed organic fleece hoodie cut in a cropped boxy silhouette with double-lined hood.",./public/brand/studio/hoodie-noir.jpg,./public/brand/aether-hero-campaign.jpg,,TRUE,2
-aw-runner-03,AW—003,Aether Bone Runner,295,sneakers,Running,limited,LIMITED,oxide,"EU 40, EU 41, EU 43","new, sneakers, limited","Bone / Stone / Oxide, Noir Carbon",BALLISTIC MESH · STONE SUEDE · OXIDE HEEL TAB,"Contemporary technical runner pairing warm bone mesh, stone suede overlays, and a signature oxide heel tab.",./public/brand/studio/runner-bone.jpg,./public/brand/studio/aw01-obsidian.jpg,,TRUE,3
-aw-jacket-04,AW—004,Cropped Technical Bomber Jacket,360,clothing,Jackets,in-stock,NEW,oxide,"S, M, L, XL, XXL","new, outerwear, limited","Noir, Stone",JAPANESE NYLON TWILL · MATTE TWO-WAY ZIP · WATER REPELLENT,"Water-repellent Japanese nylon twill jacket with articulated sleeves and matte two-way zip.",./public/brand/studio/bomber-noir.jpg,./public/brand/studio/lookbook-01.jpg,,FALSE,4
-aw-005,AW—005,,,clothing,T-shirts,in-stock,,noir,"S, M, L, XL","new, essentials","Noir, Bone",,,,,,FALSE,5
-aw-006,AW—006,,,clothing,Hoodies,in-stock,,noir,"S, M, L, XL","new, essentials","Noir, Bone",,,,,,FALSE,6
-aw-007,AW—007,,,clothing,Sweatshirts,in-stock,,noir,"S, M, L, XL","new, essentials","Noir, Bone",,,,,,FALSE,7
-aw-008,AW—008,,,clothing,Jeans,in-stock,,noir,"S, M, L, XL","new, essentials","Noir, Stone",,,,,,FALSE,8
-aw-009,AW—009,,,clothing,Trousers,in-stock,,noir,"S, M, L, XL","new, essentials","Noir, Stone",,,,,,FALSE,9
-aw-010,AW—010,,,clothing,Shorts,in-stock,,noir,"S, M, L, XL","new, essentials","Noir, Bone",,,,,,FALSE,10
-aw-011,AW—011,,,clothing,Jackets,in-stock,,oxide,"S, M, L, XL","new, outerwear","Noir, Stone",,,,,,FALSE,11
-aw-012,AW—012,,,clothing,Tracksuits,in-stock,,oxide,"S, M, L, XL","new, limited","Noir, Bone",,,,,,FALSE,12
-aw-013,AW—013,,,sneakers,Lifestyle,in-stock,,oxide,"EU 40, EU 41, EU 42, EU 43, EU 44","new, sneakers","Noir, Bone",,,,,,FALSE,13
-aw-014,AW—014,,,sneakers,Running,in-stock,,oxide,"EU 40, EU 41, EU 42, EU 43, EU 44","new, sneakers","Bone, Stone",,,,,,FALSE,14
-aw-015,AW—015,,,sneakers,Basketball,in-stock,,oxide,"EU 40, EU 41, EU 42, EU 43, EU 44","new, sneakers, limited","Noir, Oxide",,,,,,FALSE,15
-aw-016,AW—016,,,sneakers,Casual,in-stock,,stone,"EU 40, EU 41, EU 42, EU 43, EU 44","new, sneakers","Bone, Stone",,,,,,FALSE,16
-aw-017,AW—017,,,sneakers,High-top,in-stock,,oxide,"EU 40, EU 41, EU 42, EU 43, EU 44","new, sneakers, limited","Noir, Bone",,,,,,FALSE,17
-aw-018,AW—018,,,sneakers,Low-top,in-stock,,oxide,"EU 40, EU 41, EU 42, EU 43, EU 44","new, sneakers","Noir, Bone",,,,,,FALSE,18

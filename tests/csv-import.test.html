@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>AETHER WEARS — CSV Import Tests</title>
+  <style>
+    body { font-family: monospace; padding: 20px; }
+    .pass { color: #1f5133; }
+    .fail { color: #873f39; font-weight: bold; }
+  </style>
+</head>
+<body>
+  <h1>CSV Import Engine Tests</h1>
+  <p>Open this file in a browser. Every line should say PASS.</p>
+  <pre id="out"></pre>
+  <p id="summary"></p>
+
+  <script src="../csv-import.js"></script>
+  <script>
+    const out = [];
+    let passed = 0;
+    let failed = 0;
+    function check(name, cond, detail) {
+      if (cond) { passed++; out.push(`PASS  ${name}`); }
+      else { failed++; out.push(`FAIL  ${name}${detail ? '  ->  ' + detail : ''}`); }
+    }
+    const H = 'id,sku,name,price_usd,category,sub_category,availability,badge,badge_type,available_sizes,edits,colors,specs,description,photo_1,photo_2,photo_3,lookbook,sort_order';
+    const SUPA_IMG = 'https://hppecblnxqimtlyarqva.supabase.co/storage/v1/object/public/product-images/a.jpg?w=1&h=2';
+    const EXISTING = [
+      {
+        id: 'aw-hoodie-02', sku: 'AW—002', name: 'Heavyweight Boxy Hoodie', price: 185,
+        category: 'clothing', sub_category: 'Hoodies', availability: 'in-stock',
+        badge: '520 GSM', badge_type: 'noir', available_sizes: ['S', 'M', 'L', 'XL'],
+        edits: ['new', 'essentials'], colors: ['Washed Noir', 'Bone'], specs: '520 GSM FLEECE',
+        description: 'Original description.', images: [SUPA_IMG, './public/brand/studio/lookbook-01.jpg'],
+        lookbook: true, sort_order: 2
+      },
+      {
+        id: 'aw-low-01', sku: 'AW—001', name: 'AW-01 Obsidian Low-Top', price: 320,
+        category: 'sneakers', sub_category: 'Low-top', availability: 'in-stock',
+        badge: 'LOT 04', badge_type: 'oxide', available_sizes: ['EU 40', 'EU 41'],
+        edits: ['sneakers'], colors: ['Noir / Bone'], specs: 'CALFSKIN', description: 'Low-top.',
+        images: ['./public/brand/studio/aw01-obsidian.jpg'], lookbook: true, sort_order: 1
+      }
+    ];
+    const run = (csv) => AetherCsv.buildImport(csv, EXISTING);
+    const allMsgs = (res) => res.rowErrors.map((e) => e.messages.join(' | ')).join(' || ');
+
+    // 7. Template is header-only and uploading it unedited does nothing
+    let r = run(H + '\n');
+    check('#7 header-only template -> nothing to upload', r.products.length === 0 && r.fileErrors.some((e) => /No product rows/.test(e)), JSON.stringify(r.fileErrors));
+
+    // 2. Update with blank cells keeps existing values & photos
+    r = run(H + '\naw-hoodie-02,,,195,,,,,,,,,,,,,,,');
+    const up = r.products[0] && r.products[0].payload;
+    check('#2 blank-cell update accepted as update', r.products.length === 1 && r.products[0].action === 'update', allMsgs(r));
+    check('#2 price changed to 195', up && up.price === 195);
+    check('#2 name kept', up && up.name === 'Heavyweight Boxy Hoodie');
+    check('#2 photos kept (no fallback)', up && up.images.length === 2 && up.images[0] === SUPA_IMG && up.images[1] === './public/brand/studio/lookbook-01.jpg', up && JSON.stringify(up.images));
+    check('#2 sizes kept', up && up.available_sizes.join(',') === 'S,M,L,XL');
+    check('#2 badge/specs/description/colors/edits/lookbook/sort kept',
+      up && up.badge === '520 GSM' && up.specs === '520 GSM FLEECE' && up.description === 'Original description.' &&
+      up.colors.join('|') === 'Washed Noir|Bone' && up.edits.join(',') === 'new,essentials' && up.lookbook === true && up.sort_order === 2);
+
+    // 2b. Match by SKU when id is blank
+    r = run(H + '\n,AW—002,,190,,,,,,,,,,,,,,,');
+    check('#2 blank id matched by existing sku', r.products.length === 1 && r.products[0].payload.id === 'aw-hoodie-02' && r.products[0].action === 'update', allMsgs(r));
+
+    // 2c. Only photo_2 replaced; photo_1 kept. CLEAR empties optional field
+    r = run(H + '\naw-hoodie-02,,,,,,,CLEAR,,,,,,,,./public/brand/studio/tee-bone.jpg,,,');
+    check('#2 photo_2 replaced positionally, photo_1 kept', r.products[0] && r.products[0].payload.images.join('|') === SUPA_IMG + '|./public/brand/studio/tee-bone.jpg', allMsgs(r));
+    check('#2 CLEAR empties badge', r.products[0] && r.products[0].payload.badge === '');
+    r = run(H + '\naw-hoodie-02,,CLEAR,,,,,,,,,,,,,,,,');
+    check('#2 CLEAR on required field rejected', r.products.length === 0 && /name cannot be cleared/.test(allMsgs(r)), allMsgs(r));
+
+    // 3. Mistyped availability rejected; blank sizes NOT invented
+    r = run(H + '\naw-hoodie-02,,,,,,sold out,,,,,,,,,,,,');
+    check('#3 "sold out" rejected with reason', r.products.length === 0 && /availability "sold out" is not allowed/.test(allMsgs(r)), allMsgs(r));
+    r = run(H + '\naw-new-1,AW—100,New Tee,60,clothing,T-shirts,in-stock,,,,,Noir,,,./public/brand/studio/tee-bone.jpg,,,,');
+    check('#3 new in-stock row with blank sizes rejected (no invented defaults)', r.products.length === 0 && /available_sizes is required/.test(allMsgs(r)), allMsgs(r));
+    r = run(H + '\naw-new-2,AW—101,Sold Tee,60,clothing,T-shirts,sold-out,,,,,Noir,,,./public/brand/studio/tee-bone.jpg,,,,');
+    check('#3 new sold-out row with blank sizes accepted, sizes empty', r.products.length === 1 && r.products[0].payload.available_sizes.length === 0, allMsgs(r));
+    r = run(H + '\naw-new-3,AW—102,New Tee,60,clothing,T-shirts,,,,"S, M",,Noir,,,./public/brand/studio/tee-bone.jpg,,,,');
+    check('#3 new row with blank availability rejected (not defaulted to in-stock)', r.products.length === 0 && /availability is required/.test(allMsgs(r)), allMsgs(r));
+
+    // 4. Sizes, sub_category, edits validated
+    r = run(H + '\naw-hoodie-02,,,,,,,,,"S, XXXL",,,,,,,,,');
+    check('#4 invalid clothing size rejected', r.products.length === 0 && /"XXXL"/.test(allMsgs(r)), allMsgs(r));
+    r = run(H + '\naw-low-01,,,,,,,,,"eu40, EU 42",,,,,,,,,');
+    check('#4 sneaker sizes normalised (eu40 -> EU 40)', r.products.length === 1 && r.products[0].payload.available_sizes.join(',') === 'EU 40,EU 42', allMsgs(r));
+    r = run(H + '\naw-low-01,,,,,,,,,"M, L",,,,,,,,,');
+    check('#4 clothing sizes on sneaker rejected', r.products.length === 0 && /not allowed for sneakers/.test(allMsgs(r)), allMsgs(r));
+    r = run(H + '\naw-hoodie-02,,,,,Hoodie,,,,,,,,,,,,,');
+    check('#4 invalid sub_category rejected', r.products.length === 0 && /sub_category "Hoodie" is not allowed/.test(allMsgs(r)), allMsgs(r));
+    r = run(H + '\naw-hoodie-02,,,,,hoodies,,,,,,,,,,,,,');
+    check('#4 sub_category case-insensitive -> canonical', r.products.length === 1 && r.products[0].payload.sub_category === 'Hoodies', allMsgs(r));
+    r = run(H + '\naw-hoodie-02,,,,,,,,,,"new, sale",,,,,,,,');
+    check('#4 invalid edit tag rejected', r.products.length === 0 && /"sale"/.test(allMsgs(r)), allMsgs(r));
+    r = run(H + '\naw-hoodie-02,,,,sneakers,,,,,,,,,,,,,,');
+    check('#4 category change re-validates kept sub_category & sizes', r.products.length === 0 && /sub_category "Hoodies" is not allowed for sneakers/.test(allMsgs(r)) && /not allowed for sneakers/.test(allMsgs(r)), allMsgs(r));
+    r = run(H + '\naw-hoodie-02,,,,,,,,pink,,,,,,,,,,');
+    check('#4 invalid badge_type rejected', r.products.length === 0 && /badge_type "pink"/.test(allMsgs(r)), allMsgs(r));
+    r = run(H + '\naw-hoodie-02,,,$185,,,,,,,,,,,,,,,');
+    check('#4 price with $ rejected', r.products.length === 0 && /price_usd/.test(allMsgs(r)), allMsgs(r));
+    r = run(H + '\naw-hoodie-02,,,,,,,,,,,,,,,,,maybe,');
+    check('#4 invalid lookbook rejected', r.products.length === 0 && /lookbook "maybe"/.test(allMsgs(r)), allMsgs(r));
+
+    // 5. Bare filename rejected with clear error
+    r = run(H + '\naw-hoodie-02,,,,,,,,,,,,,,hoodie.jpg,,,,');
+    check('#5 bare filename rejected with clear message', r.products.length === 0 && /just a file name/.test(allMsgs(r)), allMsgs(r));
+    r = run(H + '\naw-hoodie-02,,,,,,,,,,,,,,http://example.com/a.jpg,,,,');
+    check('#5 http:// photo rejected', r.products.length === 0 && /must start with https/.test(allMsgs(r)), allMsgs(r));
+    r = run(H + '\naw-hoodie-02,,,,,,,,,,,,,,https://cdn.example.com/a.jpg?w=1&h=2,,,,');
+    check('#5 https URL with & accepted unchanged', r.products.length === 1 && r.products[0].payload.images[0] === 'https://cdn.example.com/a.jpg?w=1&h=2', allMsgs(r));
+    r = run(H + '\naw-hoodie-02,,,,,,,,,,,,,,javascript:alert(1),,,,');
+    check('#5 javascript: photo rejected', r.products.length === 0, allMsgs(r));
+
+    // 6. Duplicates detected first, with row numbers, nothing uploaded
+    r = run(H + '\naw-a,AW—A1,A,10,clothing,T-shirts,in-stock,,,S,,Noir,,,./public/brand/studio/tee-bone.jpg,,,,\n' +
+      'aw-b,AW—B1,B,10,clothing,T-shirts,in-stock,,,S,,Noir,,,./public/brand/studio/tee-bone.jpg,,,,\n' +
+      'aw-a,AW—A2,A again,10,clothing,T-shirts,in-stock,,,S,,Noir,,,./public/brand/studio/tee-bone.jpg,,,,\n' +
+      'aw-c,AW—B1,C,10,clothing,T-shirts,in-stock,,,S,,Noir,,,./public/brand/studio/tee-bone.jpg,,,,');
+    check('#6 duplicate id reported with rows 2 and 4', r.duplicates.some((d) => d.kind === 'id' && d.value === 'aw-a' && d.rows.join(',') === '2,4'), JSON.stringify(r.duplicates));
+    check('#6 duplicate sku reported with rows 3 and 5', r.duplicates.some((d) => d.kind === 'sku' && d.rows.join(',') === '3,5'), JSON.stringify(r.duplicates));
+    check('#6 nothing uploaded when duplicates exist', r.products.length === 0);
+    r = run(H + '\n,AW—002,,190,,,,,,,,,,,,,,,\naw-hoodie-02,,,191,,,,,,,,,,,,,,,');
+    check('#6 id + matching sku on separate rows counted as duplicate', r.duplicates.length === 1 && r.duplicates[0].rows.join(',') === '2,3', JSON.stringify(r.duplicates));
+
+    // Mixed file: valid rows upload, invalid rows reported
+    r = run(H + '\naw-hoodie-02,,,199,,,,,,,,,,,,,,,\naw-low-01,,,,,,soldout,,,,,,,,,,,,\n\n');
+    check('Mixed file: 1 valid, 1 rejected, blank line ignored', r.products.length === 1 && r.rowErrors.length === 1 && r.rowErrors[0].row === 3, allMsgs(r));
+
+    // Guide file uploaded by mistake is rejected
+    r = run('Column Name,Studio Admin Field,Required for NEW products,Allowed Values / Format,Example\nid,x,No,y,z');
+    check('Guide file rejected (unknown columns)', r.fileErrors.some((e) => /Unknown column/.test(e)), JSON.stringify(r.fileErrors));
+
+    // Parser: quoted commas, escaped quotes, CRLF, BOM
+    const rows = AetherCsv.parseCsv('\uFEFFa,b\r\n"x, y","he said ""hi"""\r\n');
+    check('Parser: BOM, CRLF, quoted comma, escaped quote', rows.length === 2 && rows[0][0] === 'a' && rows[1][0] === 'x, y' && rows[1][1] === 'he said "hi"', JSON.stringify(rows));
+
+    // Unquoted commas make extra cells
+    r = run(H + '\naw-hoodie-02,,,,,,,,,S, M,,,,,,,,,');
+    check('Extra cells from unquoted commas rejected', r.products.length === 0 && /must be wrapped in double quotes/.test(allMsgs(r)), allMsgs(r));
+
+    // New valid product: full payload with uniform keys
+    r = run(H + '\n,AW—200,Studio Tee,60,clothing,t-shirts,in-stock,NEW,oxide,"m, s",new,"Bone, Noir",COTTON,Tee.,./public/brand/studio/tee-bone.jpg,,,yes,');
+    const np = r.products[0] && r.products[0].payload;
+    check('New product created with derived id aw-200', np && np.id === 'aw-200' && r.products[0].action === 'create', allMsgs(r));
+    check('New product sizes canonical order S,M', np && np.available_sizes.join(',') === 'S,M');
+    check('New product sort_order defaults after existing max', np && np.sort_order === 3);
+    check('Payload has all 18 columns', np && Object.keys(np).length === 18, np && Object.keys(np).join(','));
+
+    document.getElementById('out').textContent = out.join('\n');
+    const summary = document.getElementById('summary');
+    summary.textContent = `RESULT: ${passed} passed, ${failed} failed`;
+    summary.className = failed ? 'fail' : 'pass';
+  </script>
+</body>
+</html>

@@ -407,61 +407,7 @@ newProductScrollBtn.addEventListener('click', () => {
   prodName.focus();
 });
 
-// RFC-4180 CSV Parser (supports quoted commas, escaped quotes, CRLF/LF, UTF-8 BOM)
-function parseCsvText(rawText) {
-  const text = String(rawText || '').replace(/^\uFEFF/, '');
-  const rows = [];
-  let row = [];
-  let field = '';
-  let inQuotes = false;
-
-  for (let i = 0; i < text.length; i++) {
-    const ch = text[i];
-    if (inQuotes) {
-      if (ch === '"') {
-        if (text[i + 1] === '"') {
-          field += '"';
-          i++;
-        } else {
-          inQuotes = false;
-        }
-      } else {
-        field += ch;
-      }
-    } else if (ch === '"') {
-      inQuotes = true;
-    } else if (ch === ',') {
-      row.push(field.trim());
-      field = '';
-    } else if (ch === '\r') {
-      if (text[i + 1] === '\n') i++;
-      row.push(field.trim());
-      rows.push(row);
-      row = [];
-      field = '';
-    } else if (ch === '\n') {
-      row.push(field.trim());
-      rows.push(row);
-      row = [];
-      field = '';
-    } else {
-      field += ch;
-    }
-  }
-  if (field.length > 0 || row.length > 0) {
-    row.push(field.trim());
-    rows.push(row);
-  }
-  return rows.filter((r) => r.some((cell) => cell !== ''));
-}
-
-function splitList(val) {
-  return String(val || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-}
-
+// CSV Bulk Upload (validation & merge logic lives in csv-import.js -> window.AetherCsv)
 function setCsvStatus(msg, tone = '') {
   if (!csvImportStatus) return;
   if (!msg) {
@@ -475,6 +421,17 @@ function setCsvStatus(msg, tone = '') {
   csvImportStatus.hidden = false;
 }
 
+async function fetchAllProductsForMerge() {
+  const res = await fetch(`${CFG.url}/rest/v1/${CFG.table}?select=*`, {
+    headers: authHeaders({ Accept: 'application/json' })
+  });
+  if (!res.ok) {
+    throw new Error(`Could not load current products to compare against (HTTP ${res.status}). Nothing was uploaded.`);
+  }
+  const rows = await res.json();
+  return Array.isArray(rows) ? rows : [];
+}
+
 if (bulkUploadCsvBtn && csvUploadInput) {
   bulkUploadCsvBtn.addEventListener('click', () => {
     csvUploadInput.value = '';
@@ -484,134 +441,66 @@ if (bulkUploadCsvBtn && csvUploadInput) {
   csvUploadInput.addEventListener('change', async (e) => {
     const file = e.target.files && e.target.files[0];
     if (!file) return;
-    setCsvStatus('Reading CSV file...');
+
+    if (!window.AetherCsv) {
+      setCsvStatus('CSV import engine failed to load. Refresh the page and try again.', 'err');
+      return;
+    }
+
+    bulkUploadCsvBtn.disabled = true;
+    bulkUploadCsvBtn.textContent = 'Checking CSV...';
+    setCsvStatus(`Checking "${file.name}"...`);
 
     try {
       const text = await file.text();
-      const rows = parseCsvText(text);
-      if (rows.length < 2) {
-        throw new Error('CSV file must include a header row and at least one product row.');
+      const existing = await fetchAllProductsForMerge();
+      const result = window.AetherCsv.buildImport(text, existing);
+
+      if (result.fileErrors.length) {
+        setCsvStatus(`Nothing was uploaded. Fix the file and try again:\n${window.AetherCsv.formatReport(result)}`, 'err');
+        return;
       }
-
-      const headers = rows[0].map((h) => h.toLowerCase().trim());
-      const idxOf = (col) => headers.indexOf(col);
-      const getVal = (r, col) => {
-        const idx = idxOf(col);
-        return idx >= 0 && idx < r.length ? r[idx].trim() : '';
-      };
-
-      const validPayloads = [];
-      const rowErrors = [];
-      let skippedBlank = 0;
-
-      for (let i = 1; i < rows.length; i++) {
-        const r = rows[i];
-        const lineNum = i + 1;
-        const name = getVal(r, 'name');
-        const priceRaw = getVal(r, 'price_usd') || getVal(r, 'price');
-
-        // Skip unfilled template rows cleanly
-        if (!name && !priceRaw) {
-          skippedBlank++;
-          continue;
-        }
-
-        const sku = getVal(r, 'sku');
-        const price = Number(priceRaw);
-        const categoryRaw = getVal(r, 'category').toLowerCase();
-        const category = categoryRaw === 'sneakers' ? 'sneakers' : categoryRaw === 'clothing' ? 'clothing' : '';
-        const subCategory = getVal(r, 'sub_category');
-
-        if (!name || !sku || !Number.isFinite(price) || price <= 0 || !category || !subCategory) {
-          rowErrors.push(`Row ${lineNum}: requires valid sku, name, price_usd (>0), category (clothing/sneakers), and sub_category.`);
-          continue;
-        }
-
-        const validSubs = category === 'sneakers' ? SNEAKER_SUBS : CLOTHING_SUBS;
-        const matchedSub = validSubs.find((s) => s.toLowerCase() === subCategory.toLowerCase()) || subCategory;
-
-        const availRaw = getVal(r, 'availability').toLowerCase();
-        const availability = ['in-stock', 'limited', 'sold-out'].includes(availRaw) ? availRaw : 'in-stock';
-
-        const badgeToneRaw = getVal(r, 'badge_type').toLowerCase();
-        const badgeType = ['oxide', 'noir', 'stone'].includes(badgeToneRaw) ? badgeToneRaw : '';
-
-        const allSizes = category === 'sneakers' ? SNEAKER_SIZES : CLOTHING_SIZES;
-        const parsedAvailSizes = splitList(getVal(r, 'available_sizes'));
-        const defaultSizes = category === 'sneakers'
-          ? ['EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44']
-          : ['S', 'M', 'L', 'XL'];
-        const availableSizes =
-          availability === 'sold-out'
-            ? []
-            : parsedAvailSizes.length
-              ? parsedAvailSizes
-              : defaultSizes;
-
-        const edits = splitList(getVal(r, 'edits')).map((t) => t.toLowerCase());
-        const colors = splitList(getVal(r, 'colors'));
-        const rawPhotos = [
-          getVal(r, 'photo_1'),
-          getVal(r, 'photo_2'),
-          getVal(r, 'photo_3'),
-          ...splitList(getVal(r, 'images'))
-        ].filter(Boolean);
-        const images = rawPhotos.length
-          ? rawPhotos.map((u) => sanitizeUrl(u))
-          : [FALLBACK_IMG];
-
-        const lookbookRaw = getVal(r, 'lookbook').toLowerCase();
-        const lookbook = ['true', '1', 'yes', 'y'].includes(lookbookRaw);
-        const sortOrderRaw = Number(getVal(r, 'sort_order'));
-        const sortOrder = Number.isInteger(sortOrderRaw) && sortOrderRaw >= 0 ? sortOrderRaw : i;
-
-        const rawId = getVal(r, 'id');
-        const id = rawId || `aw-${sku.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `${Date.now()}-${i}`}`;
-
-        validPayloads.push({
-          id,
-          sku,
-          name,
-          category,
-          sub_category: matchedSub,
-          edits,
-          price: Math.round(price),
-          badge: getVal(r, 'badge'),
-          badge_type: badgeType,
-          availability,
-          colors: colors.length ? colors : ['Noir'],
-          all_sizes: allSizes,
-          available_sizes: availableSizes,
-          specs: getVal(r, 'specs'),
-          images,
-          description: getVal(r, 'description'),
-          lookbook,
-          sort_order: sortOrder
-        });
-      }
-
-      if (!validPayloads.length) {
-        throw new Error(
-          rowErrors.length
-            ? rowErrors.slice(0, 3).join(' ')
-            : 'No completed product rows found in the CSV. Fill in at least name, sku, and price_usd.'
+      if (result.duplicates.length) {
+        setCsvStatus(
+          `Nothing was uploaded. Each product may appear only once per file:\n${window.AetherCsv.formatReport(result)}`,
+          'err'
         );
-      }
-
-      const confirmMsg =
-        `Upload ${validPayloads.length} product(s) from "${file.name}" to your live Supabase store?` +
-        (skippedBlank ? `\n(${skippedBlank} empty template row(s) will be skipped.)` : '') +
-        (rowErrors.length ? `\n(${rowErrors.length} invalid row(s) will be skipped.)` : '') +
-        '\nExisting product IDs will be updated.';
-
-      if (!window.confirm(confirmMsg)) {
-        setCsvStatus('');
         return;
       }
 
-      bulkUploadCsvBtn.disabled = true;
+      const rejectedReport = result.rowErrors.length ? window.AetherCsv.formatReport({ ...result, fileErrors: [], duplicates: [] }) : '';
+
+      if (!result.products.length) {
+        setCsvStatus(`Nothing was uploaded. Every row has a problem:\n${rejectedReport}`, 'err');
+        return;
+      }
+
+      const creates = result.products.filter((p) => p.action === 'create').length;
+      const updates = result.products.length - creates;
+
+      if (rejectedReport) {
+        setCsvStatus(
+          `${result.rowErrors.length} row(s) will be skipped:\n${rejectedReport}`,
+          'err'
+        );
+      } else {
+        setCsvStatus(`Ready: ${creates} new, ${updates} update(s).`);
+      }
+
+      const confirmMsg =
+        `Upload from "${file.name}"?\n\n` +
+        `• ${creates} new product(s)\n` +
+        `• ${updates} existing product(s) updated (blank cells keep current values)\n` +
+        (result.rowErrors.length ? `• ${result.rowErrors.length} row(s) with errors will be SKIPPED (see the list on the page)\n` : '') +
+        (result.skippedBlank ? `• ${result.skippedBlank} empty row(s) ignored\n` : '');
+
+      if (!window.confirm(confirmMsg)) {
+        setCsvStatus(rejectedReport ? `Upload cancelled.\n${result.rowErrors.length} row(s) had problems:\n${rejectedReport}` : 'Upload cancelled.');
+        return;
+      }
+
       bulkUploadCsvBtn.textContent = 'Uploading CSV...';
-      setCsvStatus(`Uploading ${validPayloads.length} product(s) to Supabase...`);
+      const payloads = result.products.map((p) => p.payload);
 
       const res = await fetch(`${CFG.url}/rest/v1/${CFG.table}?on_conflict=id`, {
         method: 'POST',
@@ -619,21 +508,23 @@ if (bulkUploadCsvBtn && csvUploadInput) {
           'Content-Type': 'application/json',
           Prefer: 'resolution=merge-duplicates,return=representation'
         }),
-        body: JSON.stringify(validPayloads)
+        body: JSON.stringify(payloads)
       });
 
       if (!res.ok) {
         const err = await res.json().catch(() => ({}));
-        throw new Error(res.status === 403 ? 'Admin role required to bulk-upload products.' : (err.message || `HTTP ${res.status}`));
+        throw new Error(
+          res.status === 401 || res.status === 403
+            ? 'Admin role required to bulk-upload products.'
+            : (err.message || `HTTP ${res.status}`)
+        );
       }
 
       const summary =
-        `Uploaded ${validPayloads.length} product(s) live from "${file.name}".` +
-        (skippedBlank ? ` Skipped ${skippedBlank} blank row(s).` : '') +
-        (rowErrors.length ? ` Skipped ${rowErrors.length} invalid row(s): ${rowErrors.slice(0, 2).join(' ')}` : '');
-
-      setCsvStatus(summary, 'ok');
-      showToast(`Bulk uploaded ${validPayloads.length} product(s).`);
+        `Uploaded from "${file.name}": ${creates} new, ${updates} updated.` +
+        (result.rowErrors.length ? `\n${result.rowErrors.length} row(s) were skipped:\n${rejectedReport}` : '');
+      setCsvStatus(summary, result.rowErrors.length ? 'err' : 'ok');
+      showToast(`Bulk upload complete: ${payloads.length} product(s).`);
       fetchInventory();
     } catch (err) {
       setCsvStatus(`CSV upload failed: ${err.message}`, 'err');

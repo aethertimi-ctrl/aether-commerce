@@ -129,13 +129,13 @@ body {
 .hero-frame {
   position: relative;
   width: 100%;
-  min-height: 88vh;
-  max-height: 920px;
+  min-height: 82vh;
+  max-height: 860px;
   background: var(--noir);
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-end;
   color: var(--bone);
 }
 
@@ -153,10 +153,8 @@ body {
 .hero-overlay-content {
   position: relative;
   z-index: 2;
-  padding: 108px 68px 40px;
-  max-width: 620px;
-  margin-top: auto;
-  margin-bottom: auto;
+  padding: 120px 68px 68px;
+  max-width: 640px;
 }
 
 .hero-kicker-row { display: inline-flex; align-items: center; gap: 12px; margin-bottom: 18px; }
@@ -393,7 +391,7 @@ body {
 
 .filter-tray-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr) auto;
+  grid-template-columns: repeat(2, 1fr) auto;
   gap: 16px;
   align-items: end;
 }
@@ -576,10 +574,33 @@ body {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 16px;
   padding-top: 24px;
   font-family: var(--font-mono);
   font-size: 0.7rem;
   color: var(--stone);
+}
+.footer-bottom-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.footer-currency-select {
+  padding: 5px 8px;
+  min-height: 32px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--bone);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+.footer-currency-select option {
+  background: var(--noir);
+  color: var(--bone);
 }
 
 /* Compact Quick-View Modal */
@@ -725,7 +746,7 @@ body {
   .lookbook-grid { grid-template-columns: 1fr 1fr; gap: 28px; }
   .lookbook-frame img { height: 600px; min-height: 460px; }
   .product-grid { grid-template-columns: repeat(3, 1fr); gap: 32px 18px; }
-  .filter-tray-grid { grid-template-columns: repeat(3, 1fr); }
+  .filter-tray-grid { grid-template-columns: repeat(2, 1fr); }
   .filter-reset-col { grid-column: 1 / -1; padding-bottom: 0; }
   .footer-top { grid-template-columns: 1.4fr 1fr 1fr; }
   .footer-monogram-col { display: none; }
@@ -733,6 +754,7 @@ body {
 
 /* Tablet Portrait & Smaller (<= 880px) */
 @media (max-width: 880px) {
+  .header-inner { display: flex; justify-content: space-between; }
   .desktop-nav { display: none; }
   .mobile-menu-btn { display: inline-flex; }
   .brand-wordmark { display: none !important; }
@@ -740,9 +762,8 @@ body {
   .site-header.scrolled .brand-monogram.logo-dark { display: block !important; }
 
   .hero-stage { padding: 0; }
-  .hero-frame { min-height: 76vh; max-height: 720px; }
-  .hero-overlay-content { padding: 88px 32px 32px; }
-  .hero-pillars { grid-template-columns: repeat(2, 1fr); gap: 16px; padding: 0 32px 26px; }
+  .hero-frame { min-height: 72vh; max-height: 680px; }
+  .hero-overlay-content { padding: 96px 32px 44px; }
 
   .lookbook-grid { grid-template-columns: 1fr; gap: 32px; }
   .lookbook-sticky-col { position: static; }
@@ -770,11 +791,10 @@ body {
   .toolbar-btn-text { display: none; }
 
   .hero-stage { padding: 0; }
-  .hero-frame { min-height: 82vh; max-height: none; }
+  .hero-frame { min-height: 74vh; max-height: none; }
   .hero-bg img { object-position: 68% 16%; }
-  .hero-overlay-content { padding: 88px 20px 26px; width: 100%; max-width: 100%; }
+  .hero-overlay-content { padding: 96px 20px 36px; width: 100%; max-width: 100%; }
   .hero-lead { max-width: 100%; }
-  .hero-pillars { grid-template-columns: 1fr 1fr; padding: 0 20px 22px; gap: 14px; }
 
   .lookbook-split { padding: 40px 0 56px; }
   .lookbook-frame img { height: 420px; }

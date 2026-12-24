@@ -363,6 +363,7 @@ function buildProductCardHTML(p) {
 }
 
 function renderLookbookStack() {
+  if (!lookbookStack) return;
   if (state.inventoryStatus !== 'ready' || !PRODUCTS.length) {
     const msg =
       state.inventoryStatus === 'loading'
@@ -508,7 +509,7 @@ function resetAllFilters() {
 
   searchInput.value = '';
   sortSelect.value = 'featured';
-  priceFilterSelect.value = 'all';
+  if (priceFilterSelect) priceFilterSelect.value = 'all';
   document.querySelectorAll('#deptTabs .dept-tab').forEach((b) => {
     const active = b.dataset.tab === 'all';
     b.classList.toggle('active', active);
@@ -550,7 +551,7 @@ function handleCardContainerClick(e) {
 }
 
 productGrid.addEventListener('click', handleCardContainerClick);
-lookbookStack.addEventListener('click', handleCardContainerClick);
+if (lookbookStack) lookbookStack.addEventListener('click', handleCardContainerClick);
 
 searchToggleBtn.addEventListener('click', () => {
   const opening = searchRow.hidden;
@@ -578,7 +579,7 @@ document.querySelectorAll('#deptTabs .dept-tab').forEach((btn) => {
 
 subCategorySelect.addEventListener('change', (e) => { state.subCategory = e.target.value; renderCatalogue(); });
 sizeFilterSelect.addEventListener('change', (e) => { state.size = e.target.value; renderCatalogue(); });
-priceFilterSelect.addEventListener('change', (e) => { state.priceRange = e.target.value; renderCatalogue(); });
+if (priceFilterSelect) priceFilterSelect.addEventListener('change', (e) => { state.priceRange = e.target.value; renderCatalogue(); });
 sortSelect.addEventListener('change', (e) => { state.sort = e.target.value; renderCatalogue(); });
 searchInput.addEventListener('input', (e) => { state.search = e.target.value; renderCatalogue(); });
 
@@ -1022,16 +1023,18 @@ function renderOrderReview() {
   }
 }
 
-currencySelect.value = state.currency;
-currencySelect.addEventListener('change', (e) => {
-  state.currency = e.target.value;
-  saveStorage(CURRENCY_STORAGE_KEY, state.currency);
-  renderLookbookStack();
-  renderCatalogue();
-  renderCart();
-  if (!bagReviewView.hidden) renderOrderReview();
-  if (!productModal.hidden && state.modalProduct) openProductDetail(state.modalProduct.id);
-});
+if (currencySelect) {
+  currencySelect.value = state.currency;
+  currencySelect.addEventListener('change', (e) => {
+    state.currency = e.target.value;
+    saveStorage(CURRENCY_STORAGE_KEY, state.currency);
+    renderLookbookStack();
+    renderCatalogue();
+    renderCart();
+    if (!bagReviewView.hidden) renderOrderReview();
+    if (!productModal.hidden && state.modalProduct) openProductDetail(state.modalProduct.id);
+  });
+}
 
 function openBag() {
   state.lastFocusedEl = document.activeElement;
@@ -1391,16 +1394,18 @@ whatsappCheckoutBtn.addEventListener('click', () => {
   showToast('Opening WhatsApp with your formatted order summary.');
 });
 
-copyOrderBtn.addEventListener('click', async () => {
-  if (!state.cart.length) return;
-  if (!validateCheckoutDetails(false)) return;
-  try {
-    await navigator.clipboard.writeText(buildOrderSummaryText());
-    showToast('Order summary copied to clipboard.');
-  } catch {
-    showToast('Unable to access clipboard.');
-  }
-});
+if (copyOrderBtn) {
+  copyOrderBtn.addEventListener('click', async () => {
+    if (!state.cart.length) return;
+    if (!validateCheckoutDetails(false)) return;
+    try {
+      await navigator.clipboard.writeText(buildOrderSummaryText());
+      showToast('Order summary copied to clipboard.');
+    } catch {
+      showToast('Unable to access clipboard.');
+    }
+  });
+}
 
 // Real Newsletter Storage in Supabase (`newsletter_subscribers`, duplicate-safe)
 newsletterForm.addEventListener('submit', async (e) => {

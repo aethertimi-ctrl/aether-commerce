@@ -812,6 +812,8 @@ body {
   .modal-add-sticky { position: sticky; bottom: 0; z-index: 4; margin-top: 8px; }
   .modal-close { width: 44px; height: 44px; }
   .bag-drawer { max-width: 100%; border-left: none; }
+  .cf-two { grid-template-columns: 1fr; }
+  .cf-field input, .cf-field select { min-height: 44px; padding: 10px 12px; }
 
   .footer-top { grid-template-columns: 1fr; gap: 28px; }
   .footer-bottom { flex-direction: column; align-items: flex-start; gap: 8px; }

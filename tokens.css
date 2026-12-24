@@ -170,6 +170,15 @@ button { background: none; border: none; cursor: pointer; }
   max-width: min(92vw, 480px);
 }
 
+/* Prevent iOS Safari & Mobile WebKit auto-zoom on form focus (< 16px triggers zoom) */
+@media (max-width: 880px), (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after {

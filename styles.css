@@ -559,7 +559,8 @@ body {
 .footer-newsletter button { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--bone); padding-left: 12px; }
 .footer-newsletter button:hover { color: var(--oxide); }
 
-.newsletter-status { margin-top: 10px; font-size: 0.78rem; min-height: 18px; }
+.newsletter-status { font-size: 0.78rem; }
+.newsletter-status:not(:empty) { margin-top: 8px; }
 .newsletter-status.is-error { color: #e07b72; }
 .newsletter-status.is-success { color: var(--bone); }
 
@@ -975,7 +976,9 @@ body {
 
   .modal-shell { grid-template-columns: 1fr; overflow-y: auto; max-height: 94vh; }
   .modal-main-img-wrap { min-height: 280px; max-height: 360px; }
-  .footer-top { grid-template-columns: 1fr 1fr; gap: 32px; }
+  .site-footer { padding: 48px 0 28px; }
+  .footer-top { grid-template-columns: 1fr 1fr; gap: 28px 24px; padding-bottom: 32px; }
+  .footer-brand { grid-column: 1 / -1; }
 }
 
 /* ==========================================================================
@@ -1012,8 +1015,18 @@ body {
   .cf-two { grid-template-columns: 1fr; }
   .cf-field input, .cf-field select { min-height: 44px; padding: 10px 12px; }
 
-  .footer-top { grid-template-columns: 1fr; gap: 28px; }
-  .footer-bottom { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .site-footer { padding: 32px 0 22px; }
+  .footer-top { grid-template-columns: 1fr 1fr; gap: 22px 16px; padding-bottom: 20px; }
+  .footer-brand { grid-column: 1 / -1; }
+  .footer-wordmark { height: 17px; margin-bottom: 8px; }
+  .footer-manifesto { font-size: 0.78rem; margin-bottom: 8px; }
+  .footer-newsletter { max-width: 100%; padding-bottom: 4px; }
+  .footer-col { gap: 7px; }
+  .footer-col h3 { font-size: 0.6rem; margin-bottom: 2px; }
+  .footer-col a, .footer-link-btn { font-size: 0.8rem; line-height: 1.35; padding: 2px 0; }
+  .footer-bottom { flex-direction: column-reverse; align-items: stretch; gap: 10px; padding-top: 14px; font-size: 0.64rem; }
+  .footer-bottom-right { width: 100%; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: nowrap; }
+  .footer-currency-select { width: auto !important; min-height: 34px; padding: 4px 8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

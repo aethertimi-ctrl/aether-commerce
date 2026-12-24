@@ -71,6 +71,10 @@
 
       <div class="header-right">
         <button class="bag-btn" id="bagTriggerBtn" aria-label="Open shopping bag" aria-controls="bagBackdrop" type="button">
+          <svg class="bag-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+            <path d="M5 7h14l1 14H4L5 7z"></path>
+            <path d="M9 7V5a3 3 0 0 1 6 0v2"></path>
+          </svg>
           <span class="bag-text-desktop">BAG</span>
           <span class="bag-badge" id="bagCount">0</span>
         </button>
@@ -236,7 +240,8 @@
           <h3>Concierge</h3>
           <a href="#" id="directWhatsappBtn" target="_blank" rel="noopener noreferrer">WhatsApp Desk</a>
           <a href="mailto:concierge@aetherwears.com">concierge@aetherwears.com</a>
-          <a href="#shop">Sizing (XS&ndash;XXL / EU 36&ndash;46)</a>
+          <button type="button" class="footer-link-btn" data-open-size-guide>Size &amp; Fit Guide</button>
+          <button type="button" class="footer-link-btn" data-open-shipping-policy>Shipping &amp; Exchanges</button>
         </div>
 
         <div class="footer-col footer-monogram-col" aria-hidden="true">
@@ -293,13 +298,20 @@
         <div class="selector-block">
           <div class="selector-head">
             <span>Size</span>
-            <span class="selector-val" id="sizeSystemLabel"></span>
+            <div class="selector-head-right">
+              <span class="selector-val" id="sizeSystemLabel"></span>
+              <button type="button" class="size-guide-trigger" data-open-size-guide>Size Guide</button>
+            </div>
           </div>
           <div class="size-options" id="modalSizeOptions"></div>
           <p class="size-error" id="sizeErrorMsg" role="alert" hidden>Select an available size to continue.</p>
         </div>
 
         <button type="button" class="btn btn-noir btn-full modal-add-sticky" id="modalAddBtn">Add to Bag</button>
+
+        <div class="modal-utility-row">
+          <button type="button" class="link-btn" data-open-shipping-policy>Shipping &amp; 7-Day Size Exchanges</button>
+        </div>
 
         <div class="modal-related" id="modalRelatedWrap">
           <p class="filter-label">Pair With</p>
@@ -363,72 +375,113 @@
 
       <div class="bag-view" id="bagReviewView" hidden>
         <div class="review-body">
-          <div class="review-head-meta">
-            <span class="eyebrow">ORDER REVIEW</span>
-            <span class="mono-tag" id="reviewOrderRef">AW-DEMO-0000</span>
-          </div>
-          <p class="review-intro">Select your delivery region and enter your shipping details to complete your order.</p>
+          <!-- Post-Payment Digital Order Receipt Card (Shown After Verified Paystack Payment) -->
+          <div class="receipt-card" id="orderReceiptCard" hidden>
+            <div class="receipt-top">
+              <div class="receipt-brand">
+                <img src="./public/brand/aw-monogram-dark-web.png" alt="AW" class="receipt-monogram" />
+                <div>
+                  <span class="chip chip-ok">ORDER CONFIRMED</span>
+                  <h3 class="receipt-heading">AETHER WEARS</h3>
+                </div>
+              </div>
+              <p class="receipt-date mono-meta" id="receiptDateText"></p>
+            </div>
 
-          <form id="checkoutDetailsForm" class="checkout-form" novalidate>
-            <div class="cf-field">
-              <label for="deliveryZoneSelect">Delivery Region *</label>
-              <select id="deliveryZoneSelect" class="filter-select">
-                <option value="local">Local Express (Lagos / Local)</option>
-                <option value="africa">Pan-African Courier (DHL Africa)</option>
-                <option value="international">International Express (UK / US / EU)</option>
-              </select>
+            <div class="receipt-ref-block">
+              <span class="detail-label">ORDER REFERENCE</span>
+              <strong class="receipt-ref mono-val" id="receiptRefText">—</strong>
             </div>
-            <div class="cf-two">
-              <div class="cf-field">
-                <label for="custName">Full Name *</label>
-                <input type="text" id="custName" required placeholder="Your full name" autocomplete="name" />
-              </div>
-              <div class="cf-field">
-                <label for="custPhone">Phone / WhatsApp *</label>
-                <input type="tel" id="custPhone" required placeholder="+234..." autocomplete="tel" />
-              </div>
-            </div>
-            <div class="cf-field">
-              <label for="custEmail">Email Address * <span class="muted-xs">(for Paystack receipt)</span></label>
-              <input type="email" id="custEmail" required placeholder="you@example.com" autocomplete="email" />
-            </div>
-            <div class="cf-two">
-              <div class="cf-field">
-                <label for="custCountry">Country *</label>
-                <select id="custCountry" class="filter-select" required autocomplete="country-name"></select>
-              </div>
-              <div class="cf-field">
-                <label for="custCity">City / State *</label>
-                <input type="text" id="custCity" required placeholder="Lagos, Accra, London..." autocomplete="address-level2" />
-              </div>
-            </div>
-            <div class="cf-field">
-              <label for="custAddress">Street Address *</label>
-              <input type="text" id="custAddress" required placeholder="House number, street & landmark" autocomplete="street-address" />
-            </div>
-            <p class="size-error" id="checkoutFormError" role="alert" hidden>Please complete all required delivery details.</p>
-          </form>
 
-          <div class="payment-status-banner" id="paymentStatusBanner" role="status" aria-live="polite" hidden></div>
+            <div class="receipt-section" id="receiptItemsSection">
+              <span class="detail-label">ITEMS PAID</span>
+              <div class="receipt-items" id="receiptItemsList"></div>
+            </div>
 
-          <div class="server-confirm-box" id="serverConfirmBox" hidden>
-            <p class="eyebrow">SERVER-VERIFIED TOTAL</p>
-            <p id="serverConfirmText"></p>
-            <div class="server-confirm-actions">
-              <button type="button" class="btn btn-noir btn-full" id="confirmOpenPaystackBtn">Confirm &amp; Open Paystack</button>
-              <button type="button" class="link-btn" id="cancelServerConfirmBtn">Cancel</button>
+            <div class="receipt-section" id="receiptDeliverySection">
+              <span class="detail-label">DELIVERY DESTINATION</span>
+              <p class="receipt-addr" id="receiptAddressText">—</p>
+            </div>
+
+            <div class="receipt-total-row">
+              <span>TOTAL PAID (NGN)</span>
+              <strong class="mono-val tabular" id="receiptTotalText">&#8358;0</strong>
+            </div>
+
+            <div class="receipt-actions no-print">
+              <button type="button" class="btn btn-noir btn-full" id="printReceiptBtn">Print / Save Receipt</button>
+              <a href="#" target="_blank" rel="noopener noreferrer" class="btn btn-outline-noir btn-full" id="receiptWhatsappBtn">Message Concierge on WhatsApp</a>
+              <button type="button" class="link-btn receipt-done-btn" id="receiptDoneBtn">Continue Shopping</button>
             </div>
           </div>
 
-          <div class="review-items" id="reviewItemsList"></div>
-          <div class="review-totals" id="reviewTotalsBlock"></div>
+          <!-- Pre-Payment Checkout Form & Order Summary -->
+          <div class="review-checkout-flow" id="reviewCheckoutFlow">
+            <div class="review-head-meta">
+              <span class="eyebrow">ORDER REVIEW</span>
+              <span class="mono-tag" id="reviewOrderRef">Pending</span>
+            </div>
+            <p class="review-intro">Select your delivery region and enter your shipping details to complete your order.</p>
 
-          <div class="checkout-boundary-note" id="checkoutPolicyNote" role="note">
-            <strong>Paystack (&#8358; NGN):</strong> Pay online in Naira via Paystack or order directly via WhatsApp Concierge (<strong>08139342375</strong>). International orders are processed via WhatsApp only.
+            <form id="checkoutDetailsForm" class="checkout-form" novalidate>
+              <div class="cf-field">
+                <label for="deliveryZoneSelect">Delivery Region *</label>
+                <select id="deliveryZoneSelect" class="filter-select">
+                  <option value="local">Local Express (Lagos / Local)</option>
+                  <option value="africa">Pan-African Courier (DHL Africa)</option>
+                  <option value="international">International Express (UK / US / EU)</option>
+                </select>
+              </div>
+              <div class="cf-two">
+                <div class="cf-field">
+                  <label for="custName">Full Name *</label>
+                  <input type="text" id="custName" required placeholder="Your full name" autocomplete="name" />
+                </div>
+                <div class="cf-field">
+                  <label for="custPhone">Phone / WhatsApp *</label>
+                  <input type="tel" id="custPhone" required placeholder="+234..." autocomplete="tel" />
+                </div>
+              </div>
+              <div class="cf-field">
+                <label for="custEmail">Email Address * <span class="muted-xs">(for order receipt)</span></label>
+                <input type="email" id="custEmail" required placeholder="you@example.com" autocomplete="email" />
+              </div>
+              <div class="cf-two">
+                <div class="cf-field">
+                  <label for="custCountry">Country *</label>
+                  <select id="custCountry" class="filter-select" required autocomplete="country-name"></select>
+                </div>
+                <div class="cf-field">
+                  <label for="custCity">City / State *</label>
+                  <input type="text" id="custCity" required placeholder="Lagos, Accra, London..." autocomplete="address-level2" />
+                </div>
+              </div>
+              <div class="cf-field">
+                <label for="custAddress">Street Address *</label>
+                <input type="text" id="custAddress" required placeholder="House number, street & landmark" autocomplete="street-address" />
+              </div>
+              <p class="size-error" id="checkoutFormError" role="alert" hidden>Please complete all required delivery details.</p>
+            </form>
+
+            <div class="payment-status-banner" id="paymentStatusBanner" role="status" aria-live="polite" hidden></div>
+
+            <div class="server-confirm-box" id="serverConfirmBox" hidden>
+              <p class="eyebrow">CONFIRM ORDER</p>
+              <p id="serverConfirmText"></p>
+              <div class="server-confirm-actions">
+                <button type="button" class="btn btn-noir btn-full" id="confirmOpenPaystackBtn">Continue to Paystack</button>
+                <button type="button" class="link-btn" id="cancelServerConfirmBtn">Cancel</button>
+              </div>
+            </div>
+
+            <div class="review-items" id="reviewItemsList"></div>
+            <div class="review-totals" id="reviewTotalsBlock"></div>
+
+            <div class="checkout-boundary-note" id="checkoutPolicyNote" role="note" hidden></div>
           </div>
         </div>
 
-        <div class="bag-footer">
+        <div class="bag-footer" id="reviewFooterActions">
           <button type="button" class="btn btn-noir btn-full" id="paystackCheckoutBtn">Pay in NGN &mdash; Paystack</button>
           <button type="button" class="btn btn-outline-noir btn-full review-copy-btn" id="whatsappCheckoutBtn">Send Order on WhatsApp</button>
           <div class="bag-secondary-actions">
@@ -438,6 +491,108 @@
         </div>
       </div>
     </aside>
+  </div>
+
+  <!-- Size & Fit Spec Sheet Modal -->
+  <div class="modal-backdrop" id="sizeGuideModal" hidden role="dialog" aria-modal="true" aria-labelledby="sizeGuideTitle">
+    <div class="spec-modal-shell">
+      <div class="spec-modal-head">
+        <div>
+          <span class="eyebrow">GARMENT &amp; FOOTWEAR SPECIFICATION</span>
+          <h2 id="sizeGuideTitle">Size &amp; Fit Guide</h2>
+        </div>
+        <button type="button" class="icon-btn spec-close-btn" id="sizeGuideCloseBtn" aria-label="Close size guide">&times;</button>
+      </div>
+      <div class="spec-tabs" role="tablist" aria-label="Size categories">
+        <button type="button" class="spec-tab active" data-sg-tab="clothing" id="sgTabClothing" role="tab" aria-selected="true">Apparel (XS&ndash;XXL)</button>
+        <button type="button" class="spec-tab" data-sg-tab="sneakers" id="sgTabSneakers" role="tab" aria-selected="false">Footwear (EU 36&ndash;46)</button>
+      </div>
+      <div class="spec-modal-body">
+        <div id="sgPanelClothing">
+          <p class="spec-note">Tops and outerwear are cut in a relaxed, slightly boxy streetwear silhouette. Take your normal size for the intended drape, or size down for a closer fit.</p>
+          <div class="spec-table-wrap">
+            <table class="spec-table">
+              <thead>
+                <tr>
+                  <th>Size</th>
+                  <th>Chest (cm)</th>
+                  <th>Length (cm)</th>
+                  <th>Waist (cm)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>XS</td><td>96 &ndash; 100</td><td>65</td><td>70 &ndash; 74</td></tr>
+                <tr><td>S</td><td>102 &ndash; 106</td><td>67</td><td>75 &ndash; 79</td></tr>
+                <tr><td>M</td><td>108 &ndash; 112</td><td>69</td><td>80 &ndash; 85</td></tr>
+                <tr><td>L</td><td>114 &ndash; 118</td><td>71</td><td>86 &ndash; 91</td></tr>
+                <tr><td>XL</td><td>120 &ndash; 124</td><td>73</td><td>92 &ndash; 97</td></tr>
+                <tr><td>XXL</td><td>126 &ndash; 130</td><td>75</td><td>98 &ndash; 104</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div id="sgPanelSneakers" hidden>
+          <p class="spec-note">AETHER WEARS footwear fits true to standard European sizing. If you are between sizes or have a wide forefoot, take one size up.</p>
+          <div class="spec-table-wrap">
+            <table class="spec-table">
+              <thead>
+                <tr>
+                  <th>EU</th>
+                  <th>UK</th>
+                  <th>US (Men)</th>
+                  <th>Foot Length (cm)</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td>EU 36</td><td>3.5</td><td>4.5</td><td>23.0</td></tr>
+                <tr><td>EU 37</td><td>4</td><td>5</td><td>23.5</td></tr>
+                <tr><td>EU 38</td><td>5</td><td>6</td><td>24.0</td></tr>
+                <tr><td>EU 39</td><td>6</td><td>7</td><td>24.5</td></tr>
+                <tr><td>EU 40</td><td>6.5</td><td>7.5</td><td>25.0</td></tr>
+                <tr><td>EU 41</td><td>7</td><td>8</td><td>25.8</td></tr>
+                <tr><td>EU 42</td><td>8</td><td>9</td><td>26.5</td></tr>
+                <tr><td>EU 43</td><td>9</td><td>10</td><td>27.2</td></tr>
+                <tr><td>EU 44</td><td>9.5</td><td>10.5</td><td>27.8</td></tr>
+                <tr><td>EU 45</td><td>10.5</td><td>11.5</td><td>28.5</td></tr>
+                <tr><td>EU 46</td><td>11</td><td>12</td><td>29.2</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shipping, Delivery Timelines & Exchanges Modal -->
+  <div class="modal-backdrop" id="shippingModal" hidden role="dialog" aria-modal="true" aria-labelledby="shippingModalTitle">
+    <div class="spec-modal-shell">
+      <div class="spec-modal-head">
+        <div>
+          <span class="eyebrow">DISPATCH &amp; CLIENT CARE</span>
+          <h2 id="shippingModalTitle">Shipping &amp; Exchanges</h2>
+        </div>
+        <button type="button" class="icon-btn spec-close-btn" id="shippingModalCloseBtn" aria-label="Close shipping and exchanges">&times;</button>
+      </div>
+      <div class="spec-modal-body policy-blocks">
+        <div class="policy-block">
+          <h3>Nigeria Local Express (1&ndash;3 Business Days)</h3>
+          <p>Orders within Lagos, Ibadan, Abuja, and major Nigerian cities are dispatched within 24&ndash;48 hours of payment confirmation via express courier.</p>
+        </div>
+        <div class="policy-block">
+          <h3>Pan-African DHL Express (3&ndash;6 Business Days)</h3>
+          <p>Tracked DHL Express air delivery across African destinations, payable directly online in NGN or via WhatsApp Concierge.</p>
+        </div>
+        <div class="policy-block">
+          <h3>International Orders (UK, US, EU &amp; Worldwide)</h3>
+          <p>International orders and DHL Worldwide quotes are handled directly through our WhatsApp Concierge desk for personalised payment and customs dispatch.</p>
+        </div>
+        <div class="policy-block">
+          <h3>7-Day Size Exchanges</h3>
+          <p>Size exchanges are accepted within 7 days of delivery provided the garment or footwear is unworn, unwashed, and returned in its original packaging with tags intact. Contact Concierge with your Order Reference to arrange an exchange.</p>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>

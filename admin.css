@@ -33,7 +33,7 @@
   padding-bottom: 18px;
   border-bottom: 1px solid var(--concrete);
 }
-.login-monogram { height: 30px; width: auto; object-fit: contain; }
+.login-monogram { height: 24px; width: auto; object-fit: contain; }
 .login-card h1 {
   font-family: var(--font-display);
   font-size: 2.1rem;
@@ -80,7 +80,7 @@
   border-bottom: 1px solid var(--concrete);
 }
 .sidebar-brand { display: inline-flex; align-items: center; }
-.sidebar-wordmark { height: 15px; width: auto; object-fit: contain; }
+.sidebar-wordmark { height: 13px; width: auto; object-fit: contain; }
 .sidebar-close-btn {
   display: none;
   width: 44px;

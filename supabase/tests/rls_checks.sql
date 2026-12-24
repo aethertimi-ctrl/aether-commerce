@@ -190,6 +190,212 @@ begin
 end
 $$;
 
+-- ==========================================================================
+-- Migration 004 Proofs (Restrictive Storage RLS under broad permissive rules,
+-- AETHER10 first-order check, and cross-instance checkout rate limiting).
+-- Everything runs inside rolled-back sub-transactions — nothing is persisted.
+-- ==========================================================================
+do $$
+declare
+  claims_user  constant text := '{"sub":"00000000-0000-0000-0000-00000000a001","role":"authenticated","app_metadata":{"role":"customer"}}';
+  claims_admin constant text := '{"sub":"00000000-0000-0000-0000-00000000a002","role":"authenticated","app_metadata":{"role":"admin"}}';
+  v_outcome    text;
+  v_rows       integer;
+  v_bool       boolean;
+  v_rl         record;
+  v_all5_ok    boolean := true;
+  i            integer;
+begin
+  ------------------------------------------------------------------
+  -- T7–T12: Deliberately broad permissive storage.objects policies
+  --         (INSERT/UPDATE/DELETE = true). Non-admin MUST STILL be
+  --         DENIED on product-images; admin MUST STILL be ALLOWED.
+  ------------------------------------------------------------------
+  begin
+    create policy "rls_probe_broad_insert" on storage.objects for insert to authenticated with check (true);
+    create policy "rls_probe_broad_update" on storage.objects for update to authenticated using (true) with check (true);
+    create policy "rls_probe_broad_delete" on storage.objects for delete to authenticated using (true);
+
+    insert into storage.objects (bucket_id, name)
+    values ('product-images', 'rls-test/existing-for-update.txt');
+
+    -- T7: non-admin INSERT under broad policy
+    v_outcome := null;
+    begin
+      perform set_config('request.jwt.claims', claims_user, false);
+      set role authenticated;
+      insert into storage.objects (bucket_id, name) values ('product-images', 'rls-test/broad-nonadmin.txt');
+      v_outcome := 'ALLOWED';
+      raise exception using errcode = 'P0099';
+    exception
+      when sqlstate 'P0099' then null;
+      when insufficient_privilege then v_outcome := 'DENIED';
+      when others then v_outcome := 'ERROR: ' || sqlerrm;
+    end;
+    reset role;
+    insert into rls_results (caller, test, expected, actual)
+    values ('non-admin (broad policy)', 'insert product-images', 'DENIED', v_outcome);
+
+    -- T8: non-admin UPDATE under broad policy
+    v_outcome := null;
+    begin
+      perform set_config('request.jwt.claims', claims_user, false);
+      set role authenticated;
+      update storage.objects set name = 'rls-test/renamed-by-nonadmin.txt'
+      where bucket_id = 'product-images' and name = 'rls-test/existing-for-update.txt';
+      get diagnostics v_rows = row_count;
+      v_outcome := case when v_rows > 0 then 'ALLOWED' else 'DENIED' end;
+      raise exception using errcode = 'P0099';
+    exception
+      when sqlstate 'P0099' then null;
+      when insufficient_privilege then v_outcome := 'DENIED';
+      when others then v_outcome := 'ERROR: ' || sqlerrm;
+    end;
+    reset role;
+    insert into rls_results (caller, test, expected, actual)
+    values ('non-admin (broad policy)', 'update product-images', 'DENIED', v_outcome);
+
+    -- T9: non-admin DELETE under broad policy
+    v_outcome := null;
+    begin
+      perform set_config('request.jwt.claims', claims_user, false);
+      set role authenticated;
+      delete from storage.objects
+      where bucket_id = 'product-images' and name = 'rls-test/existing-for-update.txt';
+      get diagnostics v_rows = row_count;
+      v_outcome := case when v_rows > 0 then 'ALLOWED' else 'DENIED' end;
+      raise exception using errcode = 'P0099';
+    exception
+      when sqlstate 'P0099' then null;
+      when insufficient_privilege then v_outcome := 'DENIED';
+      when others then v_outcome := 'ERROR: ' || sqlerrm;
+    end;
+    reset role;
+    insert into rls_results (caller, test, expected, actual)
+    values ('non-admin (broad policy)', 'delete product-images', 'DENIED', v_outcome);
+
+    -- T10: admin INSERT under broad policy
+    v_outcome := null;
+    begin
+      perform set_config('request.jwt.claims', claims_admin, false);
+      set role authenticated;
+      insert into storage.objects (bucket_id, name) values ('product-images', 'rls-test/broad-admin.txt');
+      v_outcome := 'ALLOWED';
+      raise exception using errcode = 'P0099';
+    exception
+      when sqlstate 'P0099' then null;
+      when insufficient_privilege then v_outcome := 'DENIED';
+      when others then v_outcome := 'ERROR: ' || sqlerrm;
+    end;
+    reset role;
+    insert into rls_results (caller, test, expected, actual)
+    values ('admin (broad policy)', 'insert product-images', 'ALLOWED', v_outcome);
+
+    -- T11: admin UPDATE under broad policy
+    v_outcome := null;
+    begin
+      perform set_config('request.jwt.claims', claims_admin, false);
+      set role authenticated;
+      update storage.objects set name = 'rls-test/renamed-by-admin.txt'
+      where bucket_id = 'product-images' and name = 'rls-test/existing-for-update.txt';
+      get diagnostics v_rows = row_count;
+      v_outcome := case when v_rows > 0 then 'ALLOWED' else 'DENIED' end;
+      raise exception using errcode = 'P0099';
+    exception
+      when sqlstate 'P0099' then null;
+      when insufficient_privilege then v_outcome := 'DENIED';
+      when others then v_outcome := 'ERROR: ' || sqlerrm;
+    end;
+    reset role;
+    insert into rls_results (caller, test, expected, actual)
+    values ('admin (broad policy)', 'update product-images', 'ALLOWED', v_outcome);
+
+    -- T12: admin DELETE under broad policy
+    v_outcome := null;
+    begin
+      perform set_config('request.jwt.claims', claims_admin, false);
+      set role authenticated;
+      delete from storage.objects
+      where bucket_id = 'product-images' and name = 'rls-test/existing-for-update.txt';
+      get diagnostics v_rows = row_count;
+      v_outcome := case when v_rows > 0 then 'ALLOWED' else 'DENIED' end;
+      raise exception using errcode = 'P0099';
+    exception
+      when sqlstate 'P0099' then null;
+      when insufficient_privilege then v_outcome := 'DENIED';
+      when others then v_outcome := 'ERROR: ' || sqlerrm;
+    end;
+    reset role;
+    insert into rls_results (caller, test, expected, actual)
+    values ('admin (broad policy)', 'delete product-images', 'ALLOWED', v_outcome);
+
+    -- Roll back the broad probe policies & dummy storage object
+    raise exception using errcode = 'P0099';
+  exception
+    when sqlstate 'P0099' then null;
+  end;
+
+  ------------------------------------------------------------------
+  -- T13–T15: AETHER10 first-order check (has_paid_order)
+  ------------------------------------------------------------------
+  begin
+    insert into public.orders (
+      reference, environment, currency, customer_name, customer_email, customer_phone,
+      delivery_zone, country, city, address, items, subtotal_ngn, discount_ngn,
+      delivery_ngn, total_ngn, amount_kobo, payment_status
+    ) values
+      ('AWT-TEST-9999999999-AAAAAAAAAAAA', 'test', 'NGN', 'Probe', 'promo_user@example.com', '0800', 'local', 'Nigeria', 'Lagos', '1 St', '[]'::jsonb, 1000, 0, 0, 1000, 100000, 'failed'),
+      ('AWT-TEST-9999999999-BBBBBBBBBBBB', 'test', 'NGN', 'Probe', 'promo_user@example.com', '0800', 'local', 'Nigeria', 'Lagos', '1 St', '[]'::jsonb, 1000, 0, 0, 1000, 100000, 'abandoned'),
+      ('AWT-LIVE-9999999999-CCCCCCCCCCCC', 'live', 'NGN', 'Probe', 'promo_user@example.com', '0800', 'local', 'Nigeria', 'Lagos', '1 St', '[]'::jsonb, 1000, 0, 0, 1000, 100000, 'paid');
+
+    select public.has_paid_order('PROMO_USER@example.com', 'test') into v_bool;
+    insert into rls_results (caller, test, expected, actual)
+    values ('service_role', 'AETHER10 allowed after failed/abandoned/other-env', 'false', coalesce(v_bool::text, 'null'));
+
+    insert into public.orders (
+      reference, environment, currency, customer_name, customer_email, customer_phone,
+      delivery_zone, country, city, address, items, subtotal_ngn, discount_ngn,
+      delivery_ngn, total_ngn, amount_kobo, payment_status
+    ) values
+      ('AWT-TEST-9999999999-DDDDDDDDDDDD', 'test', 'NGN', 'Probe', 'promo_user@example.com', '0800', 'local', 'Nigeria', 'Lagos', '1 St', '[]'::jsonb, 1000, 0, 0, 1000, 100000, 'paid');
+
+    select public.has_paid_order('PROMO_USER@example.com', 'test') into v_bool;
+    insert into rls_results (caller, test, expected, actual)
+    values ('service_role', 'AETHER10 blocked after paid order (case-insensitive)', 'true', coalesce(v_bool::text, 'null'));
+
+    raise exception using errcode = 'P0099';
+  exception
+    when sqlstate 'P0099' then null;
+  end;
+
+  ------------------------------------------------------------------
+  -- T16–T18: Checkout rate limit (5 attempts / 10 min per IP & email)
+  ------------------------------------------------------------------
+  begin
+    for i in 1..5 loop
+      select * into v_rl from public.check_checkout_rate_limit('203.0.113.55', 'rl_probe@example.com', 5, 600);
+      if not v_rl.allowed then v_all5_ok := false; end if;
+    end loop;
+    insert into rls_results (caller, test, expected, actual)
+    values ('service_role', 'rate limit allows first 5 attempts', 'true', v_all5_ok::text);
+
+    select * into v_rl from public.check_checkout_rate_limit('203.0.113.55', 'other@example.com', 5, 600);
+    insert into rls_results (caller, test, expected, actual)
+    values ('service_role', 'rate limit blocks 6th attempt by IP', 'blocked:ip', case when not v_rl.allowed then 'blocked:' || coalesce(v_rl.limited_by, '') else 'allowed' end);
+
+    select * into v_rl from public.check_checkout_rate_limit('203.0.113.99', 'RL_PROBE@example.com', 5, 600);
+    insert into rls_results (caller, test, expected, actual)
+    values ('service_role', 'rate limit blocks 6th attempt by email', 'blocked:email', case when not v_rl.allowed then 'blocked:' || coalesce(v_rl.limited_by, '') else 'allowed' end);
+
+    raise exception using errcode = 'P0099';
+  exception
+    when sqlstate 'P0099' then null;
+  end;
+
+  perform set_config('request.jwt.claims', '', false);
+end
+$$;
+
 update rls_results
 set result = case
   when actual = expected then 'PASS'

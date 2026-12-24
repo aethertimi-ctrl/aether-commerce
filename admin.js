@@ -168,6 +168,87 @@ function authHeaders(extra = {}) {
   return h;
 }
 
+let refreshInFlight = null;
+let refreshIntervalId = null;
+
+function forceRelogin(message = 'Your admin session expired. Please sign in again.') {
+  clearInterval(refreshIntervalId);
+  refreshIntervalId = null;
+  saveSession(null);
+  dashboardSection.hidden = true;
+  signOutBtn.hidden = true;
+  loginSection.hidden = false;
+  if (loginMsg) {
+    loginMsg.textContent = message;
+    loginMsg.className = 'form-msg err';
+  }
+}
+
+async function refreshSessionToken() {
+  if (refreshInFlight) return refreshInFlight;
+  if (!session || !session.refresh_token) {
+    forceRelogin();
+    return false;
+  }
+
+  refreshInFlight = (async () => {
+    try {
+      const res = await fetch(`${CFG.url}/auth/v1/token?grant_type=refresh_token`, {
+        method: 'POST',
+        headers: {
+          apikey: CFG.publishableKey,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ refresh_token: session.refresh_token })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.access_token) {
+        forceRelogin();
+        return false;
+      }
+      const expiresAt = data.expires_at
+        ? Number(data.expires_at) * 1000
+        : Date.now() + Number(data.expires_in || 3600) * 1000;
+      saveSession({
+        access_token: data.access_token,
+        refresh_token: data.refresh_token || session.refresh_token,
+        expires_at: expiresAt,
+        user: data.user || session.user
+      });
+      updateRoleWarning();
+      return true;
+    } catch {
+      return false;
+    } finally {
+      refreshInFlight = null;
+    }
+  })();
+
+  return refreshInFlight;
+}
+
+async function ensureFreshSession() {
+  if (!session || !session.access_token) return false;
+  const bufferMs = 2 * 60 * 1000; // refresh 2 minutes before expiry
+  if (session.expires_at && Date.now() >= session.expires_at - bufferMs) {
+    return refreshSessionToken();
+  }
+  return true;
+}
+
+async function authFetch(url, options = {}) {
+  await ensureFreshSession();
+  const baseHeaders = options.headers || {};
+  let res = await fetch(url, { ...options, headers: authHeaders(baseHeaders) });
+  if (res.status === 401 && session && session.refresh_token) {
+    const refreshed = await refreshSessionToken();
+    if (refreshed) {
+      res = await fetch(url, { ...options, headers: authHeaders(baseHeaders) });
+    }
+  }
+  return res;
+}
+
 function isAdminUser() {
   return session?.user?.app_metadata?.role === 'admin';
 }
@@ -207,7 +288,15 @@ loginForm.addEventListener('submit', async (e) => {
     if (!res.ok) {
       throw new Error(data.error_description || data.msg || 'Invalid email or password.');
     }
-    saveSession({ access_token: data.access_token, user: data.user });
+    const expiresAt = data.expires_at
+      ? Number(data.expires_at) * 1000
+      : Date.now() + Number(data.expires_in || 3600) * 1000;
+    saveSession({
+      access_token: data.access_token,
+      refresh_token: data.refresh_token || null,
+      expires_at: expiresAt,
+      user: data.user
+    });
     loginPassword.value = '';
     enterDashboard();
   } catch (err) {
@@ -220,6 +309,8 @@ loginForm.addEventListener('submit', async (e) => {
 });
 
 signOutBtn.addEventListener('click', () => {
+  clearInterval(refreshIntervalId);
+  refreshIntervalId = null;
   saveSession(null);
   dashboardSection.hidden = true;
   signOutBtn.hidden = true;
@@ -300,12 +391,12 @@ photoInput.addEventListener('change', async (e) => {
     const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
     const path = `${Date.now()}-${cleanName}`;
     try {
-      const res = await fetch(`${CFG.url}/storage/v1/object/${CFG.bucket}/${path}`, {
+      const res = await authFetch(`${CFG.url}/storage/v1/object/${CFG.bucket}/${path}`, {
         method: 'POST',
-        headers: authHeaders({
+        headers: {
           'Content-Type': file.type || 'image/jpeg',
           'x-upsert': 'true'
-        }),
+        },
         body: file
       });
       if (!res.ok) {
@@ -329,8 +420,8 @@ photoInput.addEventListener('change', async (e) => {
 async function fetchInventory() {
   setEmptyMessage(inventoryList, 'Loading live products...');
   try {
-    const res = await fetch(`${CFG.url}/rest/v1/${CFG.table}?select=*&order=sort_order.asc,created_at.desc`, {
-      headers: authHeaders({ Accept: 'application/json' })
+    const res = await authFetch(`${CFG.url}/rest/v1/${CFG.table}?select=*&order=sort_order.asc,created_at.desc`, {
+      headers: { Accept: 'application/json' }
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
@@ -422,8 +513,8 @@ function setCsvStatus(msg, tone = '') {
 }
 
 async function fetchAllProductsForMerge() {
-  const res = await fetch(`${CFG.url}/rest/v1/${CFG.table}?select=*`, {
-    headers: authHeaders({ Accept: 'application/json' })
+  const res = await authFetch(`${CFG.url}/rest/v1/${CFG.table}?select=*`, {
+    headers: { Accept: 'application/json' }
   });
   if (!res.ok) {
     throw new Error(`Could not load current products to compare against (HTTP ${res.status}). Nothing was uploaded.`);
@@ -502,12 +593,12 @@ if (bulkUploadCsvBtn && csvUploadInput) {
       bulkUploadCsvBtn.textContent = 'Uploading CSV...';
       const payloads = result.products.map((p) => p.payload);
 
-      const res = await fetch(`${CFG.url}/rest/v1/${CFG.table}?on_conflict=id`, {
+      const res = await authFetch(`${CFG.url}/rest/v1/${CFG.table}?on_conflict=id`, {
         method: 'POST',
-        headers: authHeaders({
+        headers: {
           'Content-Type': 'application/json',
           Prefer: 'resolution=merge-duplicates,return=representation'
-        }),
+        },
         body: JSON.stringify(payloads)
       });
 
@@ -537,35 +628,46 @@ if (bulkUploadCsvBtn && csvUploadInput) {
   });
 }
 
-// Admin-Only Sample Product Importer
+// Admin-Only Sample Product Importer (inserts only missing IDs; never overwrites existing products)
 importSamplesBtn.addEventListener('click', async () => {
   const samples = Array.isArray(window.AETHER_SAMPLE_PRODUCTS) ? window.AETHER_SAMPLE_PRODUCTS : [];
   if (!samples.length) {
     showToast('Sample catalogue file not loaded.');
     return;
   }
-  if (!window.confirm(`Import ${samples.length} sample products into your live Supabase catalogue? Existing IDs will be updated.`)) {
+  if (!window.confirm(`Import up to ${samples.length} sample product(s) into your live Supabase catalogue? Existing products with matching IDs will be kept unchanged.`)) {
     return;
   }
 
   importSamplesBtn.disabled = true;
   importSamplesBtn.textContent = 'Importing...';
   try {
-    const res = await fetch(`${CFG.url}/rest/v1/${CFG.table}?on_conflict=id`, {
+    const res = await authFetch(`${CFG.url}/rest/v1/${CFG.table}?on_conflict=id`, {
       method: 'POST',
-      headers: authHeaders({
+      headers: {
         'Content-Type': 'application/json',
-        Prefer: 'resolution=merge-duplicates,return=representation'
-      }),
+        Prefer: 'resolution=ignore-duplicates,return=representation'
+      },
       body: JSON.stringify(samples)
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
       throw new Error(res.status === 403 ? 'Admin role required to import products.' : (err.message || `HTTP ${res.status}`));
     }
-    showToast(`Imported ${samples.length} sample products.`);
+    const inserted = await res.json().catch(() => []);
+    const added = Array.isArray(inserted) ? inserted.length : 0;
+    const skipped = Math.max(0, samples.length - added);
+    const summary =
+      added === 0
+        ? `No sample products added — all ${skipped} sample ID(s) already exist and were left unchanged.`
+        : skipped === 0
+          ? `Imported ${added} sample product(s).`
+          : `Imported ${added} new sample product(s); skipped ${skipped} existing product(s) without overwriting.`;
+    setCsvStatus(summary, 'ok');
+    showToast(summary);
     fetchInventory();
   } catch (err) {
+    setCsvStatus(`Sample import failed: ${err.message}`, 'err');
     showToast(`Import failed: ${err.message}`);
   } finally {
     importSamplesBtn.disabled = false;
@@ -616,12 +718,12 @@ productForm.addEventListener('submit', async (e) => {
     const url = isEdit
       ? `${CFG.url}/rest/v1/${CFG.table}?id=eq.${encodeURIComponent(id)}`
       : `${CFG.url}/rest/v1/${CFG.table}`;
-    const res = await fetch(url, {
+    const res = await authFetch(url, {
       method: isEdit ? 'PATCH' : 'POST',
-      headers: authHeaders({
+      headers: {
         'Content-Type': 'application/json',
         Prefer: 'return=representation'
-      }),
+      },
       body: JSON.stringify(payload)
     });
     if (!res.ok) {
@@ -701,9 +803,9 @@ inventoryList.addEventListener('click', async (e) => {
     const nextAvail = p.availability === 'sold-out' ? 'in-stock' : 'sold-out';
     const nextBadge = nextAvail === 'sold-out' ? 'SOLD OUT' : '';
     try {
-      const res = await fetch(`${CFG.url}/rest/v1/${CFG.table}?id=eq.${encodeURIComponent(p.id)}`, {
+      const res = await authFetch(`${CFG.url}/rest/v1/${CFG.table}?id=eq.${encodeURIComponent(p.id)}`, {
         method: 'PATCH',
-        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ availability: nextAvail, badge: nextBadge })
       });
       if (!res.ok) throw new Error(res.status === 403 ? 'Admin role required.' : 'Update failed');
@@ -718,9 +820,8 @@ inventoryList.addEventListener('click', async (e) => {
     const id = delBtn.dataset.deleteId;
     if (!window.confirm('Delete this product permanently from the live storefront?')) return;
     try {
-      const res = await fetch(`${CFG.url}/rest/v1/${CFG.table}?id=eq.${encodeURIComponent(id)}`, {
-        method: 'DELETE',
-        headers: authHeaders()
+      const res = await authFetch(`${CFG.url}/rest/v1/${CFG.table}?id=eq.${encodeURIComponent(id)}`, {
+        method: 'DELETE'
       });
       if (!res.ok) throw new Error(res.status === 403 ? 'Admin role required.' : 'Delete failed');
       showToast('Product deleted.');
@@ -734,8 +835,8 @@ inventoryList.addEventListener('click', async (e) => {
 // Live Delivery Fees, Exchange Rates & WhatsApp Settings
 async function fetchStoreSettings() {
   try {
-    const res = await fetch(`${CFG.url}/rest/v1/store_settings?id=eq.default&select=*`, {
-      headers: authHeaders({ Accept: 'application/json' })
+    const res = await authFetch(`${CFG.url}/rest/v1/store_settings?id=eq.default&select=*`, {
+      headers: { Accept: 'application/json' }
     });
     if (!res.ok) return;
     const rows = await res.json();
@@ -771,12 +872,12 @@ settingsForm.addEventListener('submit', async (e) => {
   };
 
   try {
-    const res = await fetch(`${CFG.url}/rest/v1/store_settings?on_conflict=id`, {
+    const res = await authFetch(`${CFG.url}/rest/v1/store_settings?on_conflict=id`, {
       method: 'POST',
-      headers: authHeaders({
+      headers: {
         'Content-Type': 'application/json',
         Prefer: 'resolution=merge-duplicates,return=representation'
-      }),
+      },
       body: JSON.stringify(payload)
     });
     if (!res.ok) {
@@ -799,8 +900,8 @@ settingsForm.addEventListener('submit', async (e) => {
 async function fetchOrders() {
   setEmptyMessage(ordersList, 'Loading orders from Supabase...');
   try {
-    const res = await fetch(`${CFG.url}/rest/v1/orders?select=*&order=created_at.desc&limit=100`, {
-      headers: authHeaders({ Accept: 'application/json' })
+    const res = await authFetch(`${CFG.url}/rest/v1/orders?select=*&order=created_at.desc&limit=100`, {
+      headers: { Accept: 'application/json' }
     });
     if (res.status === 401 || res.status === 403) {
       throw new Error('Access denied. Admin role (app_metadata.role = "admin") is required to view orders.');
@@ -930,6 +1031,10 @@ function enterDashboard() {
   dashboardSection.hidden = false;
   signOutBtn.hidden = false;
   updateRoleWarning();
+  clearInterval(refreshIntervalId);
+  refreshIntervalId = setInterval(() => {
+    ensureFreshSession();
+  }, 5 * 60 * 1000);
   syncCategoryControls(true);
   fetchStoreSettings();
   fetchInventory();

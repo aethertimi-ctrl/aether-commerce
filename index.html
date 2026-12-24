@@ -24,7 +24,8 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@300;400;500;600&family=Oswald:wght@500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@300;400;500;600&family=Oswald:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./tokens.css" />
   <link rel="stylesheet" href="./styles.css" />
 
   <script type="application/ld+json">
@@ -53,8 +54,10 @@
           </svg>
         </button>
         <a href="#mainContent" class="brand-home" aria-label="AETHER WEARS Home">
-          <img src="./public/brand/aether-wears-logo-dark-web.png" alt="AETHER WEARS" class="brand-wordmark" width="160" height="20" />
-          <img src="./public/brand/aw-monogram-dark-web.png" alt="AETHER WEARS AW Monogram" class="brand-monogram" width="26" height="26" />
+          <img src="./public/brand/aether-wears-logo-light-web.png" alt="AETHER WEARS" class="brand-wordmark logo-light" width="160" height="20" />
+          <img src="./public/brand/aether-wears-logo-dark-web.png" alt="AETHER WEARS" class="brand-wordmark logo-dark" width="160" height="20" />
+          <img src="./public/brand/aw-monogram-light-web.png" alt="AETHER WEARS AW Monogram" class="brand-monogram logo-light" width="26" height="26" />
+          <img src="./public/brand/aw-monogram-dark-web.png" alt="AETHER WEARS AW Monogram" class="brand-monogram logo-dark" width="26" height="26" />
         </a>
       </div>
 
@@ -353,7 +356,7 @@
           <p class="size-error" id="sizeErrorMsg" role="alert" hidden>Select an available size to continue.</p>
         </div>
 
-        <button type="button" class="btn btn-noir btn-full" id="modalAddBtn">Add to Bag</button>
+        <button type="button" class="btn btn-noir btn-full modal-add-sticky" id="modalAddBtn">Add to Bag</button>
 
         <div class="modal-related" id="modalRelatedWrap">
           <p class="filter-label">Pair With</p>

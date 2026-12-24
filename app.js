@@ -1577,6 +1577,15 @@ async function syncStoreSettingsFromSupabase() {
   }
 }
 
+// Transparent-to-Solid Header Scroll Transition
+const siteHeaderEl = document.getElementById('siteHeader');
+function updateHeaderScroll() {
+  if (!siteHeaderEl) return;
+  siteHeaderEl.classList.toggle('scrolled', window.scrollY > 40);
+}
+window.addEventListener('scroll', updateHeaderScroll, { passive: true });
+updateHeaderScroll();
+
 // Initialise Storefront
 populateCountryDropdown();
 syncFilterOptions();

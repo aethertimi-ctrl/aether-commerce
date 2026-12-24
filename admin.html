@@ -3,36 +3,25 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AETHER WEARS — Studio Admin</title>
+  <title>AETHER WEARS — Stockroom Ledger</title>
   <meta name="robots" content="noindex, nofollow" />
   <link rel="icon" type="image/png" href="./public/brand/favicon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Oswald:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./tokens.css" />
   <link rel="stylesheet" href="./admin.css" />
 </head>
-<body>
-  <header class="admin-header">
-    <div class="admin-container admin-header-inner">
-      <div class="admin-brand">
-        <a href="./index.html" aria-label="Back to AETHER WEARS Storefront">
-          <img src="./public/brand/aether-wears-logo-dark-web.png" alt="AETHER WEARS" class="admin-wordmark" />
-        </a>
-        <span class="mono-pill">STUDIO ADMIN</span>
+<body class="ledger-body">
+  <!-- Login Screen (No Sidebar Before Auth) -->
+  <main class="login-shell" id="loginSection">
+    <section class="login-card">
+      <div class="login-brand-row">
+        <img src="./public/brand/aw-monogram-dark-web.png" alt="AETHER WEARS AW Monogram" class="login-monogram" />
+        <span class="chip chip-noir">ADMIN LEDGER</span>
       </div>
-      <div class="admin-header-actions">
-        <a href="./index.html" class="btn btn-outline btn-sm">View Storefront</a>
-        <button type="button" class="btn btn-noir btn-sm" id="signOutBtn" hidden>Sign Out</button>
-      </div>
-    </div>
-  </header>
-
-  <main class="admin-container admin-main">
-    <!-- Login View -->
-    <section class="login-card" id="loginSection">
-      <img src="./public/brand/aw-monogram-dark-web.png" alt="AW" class="login-monogram" />
-      <h1>AETHER WEARS Admin</h1>
-      <p class="muted">Sign in with your Supabase admin account to upload photos, manage stock, and publish drops.</p>
+      <h1>AETHER WEARS</h1>
+      <p class="muted">Sign in with your Supabase administrator account to review orders, manage the catalog, and update delivery rates.</p>
       <form id="loginForm" class="stack-form">
         <div class="field">
           <label for="loginEmail">Admin Email</label>
@@ -45,236 +34,403 @@
         <button type="submit" class="btn btn-noir btn-full" id="loginSubmitBtn">Sign In</button>
         <p class="form-msg" id="loginMsg" aria-live="polite"></p>
       </form>
-    </section>
-
-    <!-- Authenticated Dashboard View -->
-    <section id="dashboardSection" hidden>
-      <div class="role-warning" id="adminRoleWarning" role="alert" hidden></div>
-
-      <div class="dash-top">
-        <div>
-          <span class="eyebrow">LIVE SUPABASE INVENTORY</span>
-          <h2>Product Manager</h2>
-        </div>
-        <div class="dash-top-actions">
-          <a href="./templates/aether-wears-product-template.csv" download="aether-wears-product-template.csv" class="btn btn-outline btn-sm" id="downloadCsvBtn">Download CSV Template</a>
-          <a href="./templates/aether-wears-parameter-guide.csv" download="aether-wears-parameter-guide.csv" class="btn btn-outline btn-sm" id="downloadGuideBtn">Download Guide &amp; Examples</a>
-          <button type="button" class="btn btn-outline btn-sm" id="bulkUploadCsvBtn">Bulk Upload CSV</button>
-          <input type="file" id="csvUploadInput" accept=".csv,text/csv" hidden />
-          <button type="button" class="btn btn-outline btn-sm" id="importSamplesBtn">Import Sample Products</button>
-          <button type="button" class="btn btn-outline btn-sm" id="refreshBtn">Refresh</button>
-          <button type="button" class="btn btn-noir btn-sm" id="newProductScrollBtn">+ Add Product</button>
-        </div>
-      </div>
-      <div class="csv-status" id="csvImportStatus" role="status" aria-live="polite" hidden></div>
-
-      <!-- Volatile Delivery Fees, Currency Rates & WhatsApp Settings Panel -->
-      <div class="panel" style="margin-bottom: 24px;">
-        <div class="panel-head">
-          <h3>Delivery Fees, Currency Rates &amp; WhatsApp</h3>
-          <span class="muted-xs">Updates live on storefront immediately</span>
-        </div>
-        <form id="settingsForm" class="stack-form">
-          <div class="three-col">
-            <div class="field">
-              <label for="feeLocalUsd">Local Express Fee (USD)</label>
-              <input type="number" id="feeLocalUsd" step="0.5" min="0" value="6" required />
-            </div>
-            <div class="field">
-              <label for="feeAfricaUsd">Pan-African DHL Fee (USD)</label>
-              <input type="number" id="feeAfricaUsd" step="0.5" min="0" value="18" required />
-            </div>
-            <div class="field">
-              <label for="feeIntlUsd">International DHL Fee (USD)</label>
-              <input type="number" id="feeIntlUsd" step="0.5" min="0" value="35" required />
-            </div>
-          </div>
-          <div class="three-col">
-            <div class="field">
-              <label for="freeThresholdUsd">Free Delivery Over (USD, 0 = off)</label>
-              <input type="number" id="freeThresholdUsd" step="1" min="0" value="250" required />
-            </div>
-            <div class="field">
-              <label for="rateNgn">Exchange Rate: 1 USD &rarr; NGN (&#8358;)</label>
-              <input type="number" id="rateNgn" step="1" min="1" value="1600" required />
-            </div>
-            <div class="field">
-              <label for="rateGbp">Exchange Rate: 1 USD &rarr; GBP (&pound;)</label>
-              <input type="number" id="rateGbp" step="0.01" min="0.1" value="0.79" required />
-            </div>
-          </div>
-          <div class="two-col">
-            <div class="field">
-              <label for="adminWhatsappNumber">WhatsApp Business Number (digits w/ country code)</label>
-              <input type="text" id="adminWhatsappNumber" placeholder="2348139342375" value="2348139342375" required />
-            </div>
-            <div class="field" style="justify-content: flex-end;">
-              <button type="submit" class="btn btn-noir" id="saveSettingsBtn">Save Live Delivery &amp; Rates</button>
-            </div>
-          </div>
-          <p class="form-msg" id="settingsMsg" aria-live="polite"></p>
-        </form>
-      </div>
-
-      <div class="dash-grid">
-        <!-- Product Editor Form -->
-        <div class="panel" id="editorPanel">
-          <div class="panel-head">
-            <h3 id="formTitle">Add New Product</h3>
-            <button type="button" class="link-btn" id="cancelEditBtn" hidden>Cancel Edit</button>
-          </div>
-
-          <form id="productForm" class="stack-form">
-            <input type="hidden" id="prodId" />
-
-            <!-- Photo Uploader -->
-            <div class="field">
-              <label for="photoInput">Product Photos (1&ndash;3 images from phone or desktop)</label>
-              <div class="upload-box">
-                <input type="file" id="photoInput" accept="image/*" multiple />
-                <p class="muted-xs" id="uploadStatus">Select photos to upload straight to Supabase Storage.</p>
-              </div>
-              <div class="uploaded-thumbs" id="uploadedThumbs"></div>
-            </div>
-
-            <div class="two-col">
-              <div class="field">
-                <label for="prodName">Product Name *</label>
-                <input type="text" id="prodName" required placeholder="e.g. AW-02 Bone High-Top" />
-              </div>
-              <div class="field">
-                <label for="prodSku">SKU / Lot Code *</label>
-                <input type="text" id="prodSku" required placeholder="e.g. AW—015" />
-              </div>
-            </div>
-
-            <div class="three-col">
-              <div class="field">
-                <label for="prodPrice">Price ($) *</label>
-                <input type="number" id="prodPrice" required min="1" step="1" placeholder="280" />
-              </div>
-              <div class="field">
-                <label for="prodCategory">Department *</label>
-                <select id="prodCategory">
-                  <option value="clothing">Clothing</option>
-                  <option value="sneakers">Sneakers</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="prodSubCategory">Style *</label>
-                <select id="prodSubCategory"></select>
-              </div>
-            </div>
-
-            <div class="three-col">
-              <div class="field">
-                <label for="prodAvailability">Stock Status</label>
-                <select id="prodAvailability">
-                  <option value="in-stock">In Stock</option>
-                  <option value="limited">Limited Stock</option>
-                  <option value="sold-out">Sold Out</option>
-                </select>
-              </div>
-              <div class="field">
-                <label for="prodBadge">Badge Label</label>
-                <input type="text" id="prodBadge" placeholder="NEW, LIMITED, 520 GSM" />
-              </div>
-              <div class="field">
-                <label for="prodBadgeType">Badge Tone</label>
-                <select id="prodBadgeType">
-                  <option value="">None</option>
-                  <option value="oxide">Oxide (#873F39)</option>
-                  <option value="noir">Noir (#181817)</option>
-                  <option value="stone">Stone (#A49D90)</option>
-                </select>
-              </div>
-            </div>
-
-            <!-- Interactive Available Size Matrix -->
-            <div class="field">
-              <div class="label-row">
-                <label>Available Sizes (tap to toggle in-stock)</label>
-                <button type="button" class="link-btn" id="selectAllSizesBtn">Select All</button>
-              </div>
-              <div class="size-matrix" id="adminSizeMatrix"></div>
-            </div>
-
-            <!-- Collection / Edit Tags -->
-            <div class="field">
-              <label>Collection Tags</label>
-              <div class="tag-checks" id="adminEditTags">
-                <label class="check-chip"><input type="checkbox" value="new" checked /> New In</label>
-                <label class="check-chip"><input type="checkbox" value="limited" /> Limited Drops</label>
-                <label class="check-chip"><input type="checkbox" value="bestsellers" /> Core / Bestseller</label>
-                <label class="check-chip"><input type="checkbox" value="outerwear" /> Outerwear</label>
-                <label class="check-chip"><input type="checkbox" value="essentials" /> Essentials</label>
-                <label class="check-chip"><input type="checkbox" value="sneakers" /> Sneakers</label>
-              </div>
-            </div>
-
-            <div class="two-col">
-              <div class="field">
-                <label for="prodColors">Colours (comma-separated)</label>
-                <input type="text" id="prodColors" placeholder="Noir, Bone, Stone" value="Noir, Bone" />
-              </div>
-              <div class="field">
-                <label for="prodSpecs">Material / Specs</label>
-                <input type="text" id="prodSpecs" placeholder="520 GSM COTTON · BOXY FIT" />
-              </div>
-            </div>
-
-            <div class="field">
-              <label for="prodDesc">Description</label>
-              <textarea id="prodDesc" rows="3" placeholder="Concise architectural description of the piece..."></textarea>
-            </div>
-
-            <label class="check-inline">
-              <input type="checkbox" id="prodLookbook" />
-              <span>Feature in Homepage "Shop the Look" Spread</span>
-            </label>
-
-            <button type="submit" class="btn btn-noir btn-full" id="saveProductBtn">Publish Product to Live Store</button>
-            <p class="form-msg" id="productFormMsg" aria-live="polite"></p>
-          </form>
-        </div>
-
-        <!-- Live Inventory List -->
-        <div class="panel">
-          <div class="panel-head">
-            <h3>Live Products (<span id="liveCount">0</span>)</h3>
-            <input type="search" id="adminSearch" class="inline-search" placeholder="Filter list..." aria-label="Filter inventory" />
-          </div>
-          <div id="inventoryList" class="inventory-list">
-            <p class="muted-xs">Loading live products from Supabase...</p>
-          </div>
-        </div>
-      </div>
-
-      <!-- Read-Only Orders List -->
-      <div class="panel orders-panel" id="ordersPanel">
-        <div class="panel-head orders-head">
-          <div>
-            <span class="eyebrow">READ-ONLY ORDER LEDGER</span>
-            <h3>Orders (<span id="ordersCount">0</span>)</h3>
-          </div>
-          <div class="orders-controls">
-            <select id="orderStatusFilter" class="inline-select" aria-label="Filter orders by payment status">
-              <option value="all">All Statuses</option>
-              <option value="paid">Paid</option>
-              <option value="pending">Pending</option>
-              <option value="failed">Failed</option>
-              <option value="abandoned">Abandoned</option>
-            </select>
-            <input type="search" id="orderSearch" class="inline-search" placeholder="Search ref, name, email..." aria-label="Search orders" />
-            <button type="button" class="btn btn-outline btn-sm" id="refreshOrdersBtn">Refresh Orders</button>
-          </div>
-        </div>
-        <div id="ordersList" class="orders-list">
-          <p class="muted-xs">Loading orders from Supabase...</p>
-        </div>
+      <div class="login-foot">
+        <a href="./index.html" class="link-btn">View Storefront &nearr;</a>
       </div>
     </section>
   </main>
+
+  <!-- Authenticated Stockroom Ledger Shell -->
+  <div class="ledger-shell" id="dashboardSection" hidden>
+    <!-- Mobile Sidebar Backdrop -->
+    <div class="sidebar-backdrop" id="sidebarBackdrop" hidden></div>
+
+    <!-- Slim 220px Sidebar -->
+    <aside class="ledger-sidebar" id="adminSidebar" aria-label="Admin Navigation">
+      <div class="sidebar-head">
+        <a href="./index.html" class="sidebar-brand" aria-label="AETHER WEARS Storefront">
+          <img src="./public/brand/aether-wears-logo-dark-web.png" alt="AETHER WEARS" class="sidebar-wordmark" />
+        </a>
+        <button type="button" class="sidebar-close-btn" id="sidebarCloseBtn" aria-label="Close menu">&times;</button>
+      </div>
+      <div class="sidebar-meta">
+        <span class="mono-tag">STOCKROOM LEDGER</span>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Workspace Sections">
+        <button type="button" class="nav-item active" data-view="orders" id="navOrdersBtn" aria-current="page">
+          <span>ORDERS</span>
+          <span class="nav-count tabular" id="navOrdersCount">0</span>
+        </button>
+        <button type="button" class="nav-item" data-view="catalog" id="navCatalogBtn">
+          <span>CATALOG</span>
+          <span class="nav-count tabular" id="navCatalogCount">0</span>
+        </button>
+        <button type="button" class="nav-item" data-view="settings" id="navSettingsBtn">
+          <span>DELIVERY &amp; RATES</span>
+        </button>
+        <button type="button" class="nav-item" data-view="csv" id="navCsvBtn">
+          <span>BULK CSV</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <a href="./index.html" class="sidebar-foot-link" target="_blank" rel="noopener noreferrer">VIEW STOREFRONT &nearr;</a>
+        <button type="button" class="btn btn-outline btn-sm btn-full" id="signOutBtn" hidden>Sign Out</button>
+      </div>
+    </aside>
+
+    <!-- Main Ledger Workspace -->
+    <div class="ledger-main">
+      <!-- Top Utility Bar -->
+      <header class="ledger-topbar">
+        <div class="topbar-left">
+          <button type="button" class="mobile-nav-btn" id="sidebarToggleBtn" aria-label="Open navigation" aria-controls="adminSidebar" aria-expanded="false">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+              <line x1="3" y1="7" x2="21" y2="7"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="17" x2="15" y2="17"></line>
+            </svg>
+          </button>
+          <div>
+            <h1 class="topbar-title" id="topViewTitle">Orders</h1>
+            <p class="topbar-status mono-meta" id="topStatusText">Authenticated session active</p>
+          </div>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-outline btn-sm" id="refreshBtn">Refresh</button>
+          <button type="button" class="btn btn-noir btn-sm" id="newProductScrollBtn">+ Add Product</button>
+        </div>
+      </header>
+
+      <main class="ledger-content">
+        <div class="role-warning" id="adminRoleWarning" role="alert" hidden></div>
+
+        <!-- Live KPI Strip (Strictly real Supabase aggregates) -->
+        <section class="kpi-strip" aria-label="Store Summary">
+          <div class="kpi-cell">
+            <span class="kpi-label">PAID REVENUE (NGN)</span>
+            <strong class="kpi-value tabular" id="kpiRevenue">&#8358;0</strong>
+            <span class="kpi-sub mono-meta" id="kpiRevenueSub">Verified orders only</span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-label">PAID ORDERS</span>
+            <strong class="kpi-value tabular" id="kpiPaidCount">0</strong>
+            <span class="kpi-sub mono-meta">Completed via Paystack</span>
+          </div>
+          <div class="kpi-cell" id="kpiPendingCell">
+            <span class="kpi-label">PENDING / UNPAID</span>
+            <strong class="kpi-value tabular" id="kpiPendingCount">0</strong>
+            <span class="kpi-sub mono-meta" id="kpiPendingSub">Pending, failed, abandoned</span>
+          </div>
+          <div class="kpi-cell">
+            <span class="kpi-label">CATALOG</span>
+            <strong class="kpi-value tabular" id="kpiCatalogCount">0</strong>
+            <span class="kpi-sub mono-meta" id="kpiSoldOutMeta">0 sold out</span>
+          </div>
+        </section>
+
+        <div class="csv-status" id="csvImportStatus" role="status" aria-live="polite" hidden></div>
+
+        <!-- VIEW 1: ORDERS LEDGER (Read-Only) -->
+        <section class="ledger-view" id="viewOrders" aria-label="Orders Ledger">
+          <div class="view-toolbar" id="ordersPanel">
+            <div class="toolbar-meta">
+              <span class="mono-tag">READ-ONLY ORDER LEDGER &middot; <span id="ordersCount">0</span> SHOWN</span>
+            </div>
+            <div class="toolbar-controls">
+              <select id="orderStatusFilter" class="toolbar-input toolbar-select" aria-label="Filter orders by payment status">
+                <option value="all">All Statuses</option>
+                <option value="paid">Paid</option>
+                <option value="pending">Pending</option>
+                <option value="failed">Failed</option>
+                <option value="abandoned">Abandoned</option>
+              </select>
+              <input type="search" id="orderSearch" class="toolbar-input" placeholder="Search ref, name, email..." aria-label="Search orders" />
+              <button type="button" class="btn btn-outline btn-sm" id="refreshOrdersBtn">Refresh Orders</button>
+            </div>
+          </div>
+
+          <div class="ledger-table-wrap">
+            <table class="ledger-table orders-table">
+              <thead>
+                <tr>
+                  <th>Reference</th>
+                  <th class="hide-sm">Date</th>
+                  <th>Customer</th>
+                  <th class="hide-md">Region</th>
+                  <th class="hide-sm">Env</th>
+                  <th>Status</th>
+                  <th class="num-col">Total (NGN)</th>
+                  <th class="action-col"><span class="sr-only">Inspect</span></th>
+                </tr>
+              </thead>
+              <tbody id="ordersList">
+                <tr><td colspan="8" class="table-empty">Loading orders from Supabase...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- VIEW 2: CATALOG LEDGER -->
+        <section class="ledger-view" id="viewCatalog" aria-label="Catalog Inventory" hidden>
+          <div class="view-toolbar">
+            <div class="toolbar-meta">
+              <span class="mono-tag">LIVE SUPABASE PRODUCTS &middot; <span id="liveCount">0</span> TOTAL</span>
+            </div>
+            <div class="toolbar-controls">
+              <input type="search" id="adminSearch" class="toolbar-input" placeholder="Filter name, SKU, style..." aria-label="Filter inventory" />
+            </div>
+          </div>
+
+          <div class="ledger-table-wrap">
+            <table class="ledger-table catalog-table">
+              <thead>
+                <tr>
+                  <th class="thumb-col"><span class="sr-only">Image</span></th>
+                  <th>Product</th>
+                  <th class="hide-sm">SKU</th>
+                  <th class="hide-md">Category</th>
+                  <th class="hide-md">Sizes</th>
+                  <th>Status</th>
+                  <th class="num-col">Price (USD)</th>
+                  <th class="action-col">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="inventoryList">
+                <tr><td colspan="8" class="table-empty">Loading live products from Supabase...</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- VIEW 3: DELIVERY FEES, RATES & WHATSAPP -->
+        <section class="ledger-view" id="viewSettings" aria-label="Delivery Fees and Currency Rates" hidden>
+          <div class="ledger-panel">
+            <div class="ledger-panel-head">
+              <h2>Delivery Fees, Exchange Rates &amp; WhatsApp</h2>
+              <span class="mono-tag">APPLIES TO STOREFRONT &amp; SERVER PRICING</span>
+            </div>
+            <form id="settingsForm" class="stack-form">
+              <div class="three-col">
+                <div class="field">
+                  <label for="feeLocalUsd">Local Express Fee (USD)</label>
+                  <input type="number" id="feeLocalUsd" step="0.5" min="0" value="6" required />
+                </div>
+                <div class="field">
+                  <label for="feeAfricaUsd">Pan-African DHL Fee (USD)</label>
+                  <input type="number" id="feeAfricaUsd" step="0.5" min="0" value="18" required />
+                </div>
+                <div class="field">
+                  <label for="feeIntlUsd">International DHL Fee (USD)</label>
+                  <input type="number" id="feeIntlUsd" step="0.5" min="0" value="35" required />
+                </div>
+              </div>
+              <div class="three-col">
+                <div class="field">
+                  <label for="freeThresholdUsd">Free Delivery Over (USD, 0 = off)</label>
+                  <input type="number" id="freeThresholdUsd" step="1" min="0" value="250" required />
+                </div>
+                <div class="field">
+                  <label for="rateNgn">Exchange Rate: 1 USD &rarr; NGN (&#8358;)</label>
+                  <input type="number" id="rateNgn" step="1" min="1" value="1600" required />
+                </div>
+                <div class="field">
+                  <label for="rateGbp">Exchange Rate: 1 USD &rarr; GBP (&pound;)</label>
+                  <input type="number" id="rateGbp" step="0.01" min="0.1" value="0.79" required />
+                </div>
+              </div>
+              <div class="two-col settings-submit-row">
+                <div class="field">
+                  <label for="adminWhatsappNumber">WhatsApp Business Number (digits w/ country code)</label>
+                  <input type="text" id="adminWhatsappNumber" placeholder="2348139342375" value="2348139342375" required />
+                </div>
+                <div class="field field-align-end">
+                  <button type="submit" class="btn btn-noir" id="saveSettingsBtn">Save Live Delivery &amp; Rates</button>
+                </div>
+              </div>
+              <p class="form-msg" id="settingsMsg" aria-live="polite"></p>
+            </form>
+          </div>
+        </section>
+
+        <!-- VIEW 4: BULK CSV & STARTER CATALOG -->
+        <section class="ledger-view" id="viewCsv" aria-label="Bulk CSV Import" hidden>
+          <div class="csv-grid">
+            <div class="ledger-panel">
+              <div class="ledger-panel-head">
+                <h2>Bulk CSV Upload</h2>
+                <span class="mono-tag">VALIDATES BEFORE WRITE</span>
+              </div>
+              <p class="muted csv-copy">Download the header-only template, fill one product per row, and upload. Blank cells on existing products keep their current database values; duplicates and invalid sizes/URLs are rejected before anything is written.</p>
+              <div class="csv-actions">
+                <a href="./templates/aether-wears-product-template.csv" download="aether-wears-product-template.csv" class="btn btn-outline btn-sm" id="downloadCsvBtn">Download CSV Template</a>
+                <a href="./templates/aether-wears-parameter-guide.csv" download="aether-wears-parameter-guide.csv" class="btn btn-outline btn-sm" id="downloadGuideBtn">Download Guide &amp; Examples</a>
+                <button type="button" class="btn btn-noir btn-sm" id="bulkUploadCsvBtn">Bulk Upload CSV</button>
+                <input type="file" id="csvUploadInput" accept=".csv,text/csv" hidden />
+              </div>
+            </div>
+
+            <div class="ledger-panel">
+              <div class="ledger-panel-head">
+                <h2>Starter Sample Import</h2>
+                <span class="mono-tag">NON-OVERWRITING</span>
+              </div>
+              <p class="muted csv-copy">Inserts missing sample products only. Any product whose ID already exists in your live catalog is skipped and left unchanged.</p>
+              <div class="csv-actions">
+                <button type="button" class="btn btn-outline btn-sm" id="importSamplesBtn">Import Sample Products</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Slide-Over Order Detail Drawer (Read-Only) -->
+  <div class="drawer-backdrop" id="orderDrawerBackdrop" hidden>
+    <aside class="slide-drawer" role="dialog" aria-modal="true" aria-labelledby="orderDrawerRef">
+      <div class="drawer-head">
+        <div>
+          <span class="eyebrow">ORDER DETAIL &middot; READ-ONLY</span>
+          <h2 id="orderDrawerRef" class="mono-val">—</h2>
+        </div>
+        <button type="button" class="drawer-close" id="orderDrawerCloseBtn" aria-label="Close order details">&times;</button>
+      </div>
+      <div class="drawer-body" id="orderDrawerBody"></div>
+    </aside>
+  </div>
+
+  <!-- Slide-Over Product Create / Edit Drawer -->
+  <div class="drawer-backdrop" id="editorDrawerBackdrop" hidden>
+    <aside class="slide-drawer slide-drawer-wide" id="editorPanel" role="dialog" aria-modal="true" aria-labelledby="formTitle">
+      <div class="drawer-head">
+        <div>
+          <span class="eyebrow">CATALOG SPECIFICATION</span>
+          <h2 id="formTitle">Add New Product</h2>
+        </div>
+        <div class="drawer-head-actions">
+          <button type="button" class="link-btn" id="cancelEditBtn" hidden>Reset</button>
+          <button type="button" class="drawer-close" id="editorDrawerCloseBtn" aria-label="Close product editor">&times;</button>
+        </div>
+      </div>
+
+      <div class="drawer-body">
+        <form id="productForm" class="stack-form">
+          <input type="hidden" id="prodId" />
+
+          <!-- Photo Uploader -->
+          <div class="field">
+            <label for="photoInput">Product Photos (1&ndash;3 images)</label>
+            <div class="upload-box">
+              <input type="file" id="photoInput" accept="image/*" multiple />
+              <p class="muted-xs" id="uploadStatus">Select photos to upload straight to Supabase Storage.</p>
+            </div>
+            <div class="uploaded-thumbs" id="uploadedThumbs"></div>
+          </div>
+
+          <div class="two-col">
+            <div class="field">
+              <label for="prodName">Product Name *</label>
+              <input type="text" id="prodName" required placeholder="e.g. AW-02 Bone High-Top" />
+            </div>
+            <div class="field">
+              <label for="prodSku">SKU / Lot Code *</label>
+              <input type="text" id="prodSku" required placeholder="e.g. AW—015" />
+            </div>
+          </div>
+
+          <div class="three-col">
+            <div class="field">
+              <label for="prodPrice">Price ($) *</label>
+              <input type="number" id="prodPrice" required min="1" step="1" placeholder="280" />
+            </div>
+            <div class="field">
+              <label for="prodCategory">Department *</label>
+              <select id="prodCategory">
+                <option value="clothing">Clothing</option>
+                <option value="sneakers">Sneakers</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="prodSubCategory">Style *</label>
+              <select id="prodSubCategory"></select>
+            </div>
+          </div>
+
+          <div class="three-col">
+            <div class="field">
+              <label for="prodAvailability">Stock Status</label>
+              <select id="prodAvailability">
+                <option value="in-stock">In Stock</option>
+                <option value="limited">Limited Stock</option>
+                <option value="sold-out">Sold Out</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="prodBadge">Badge Label</label>
+              <input type="text" id="prodBadge" placeholder="NEW, LIMITED, 520 GSM" />
+            </div>
+            <div class="field">
+              <label for="prodBadgeType">Badge Tone</label>
+              <select id="prodBadgeType">
+                <option value="">None</option>
+                <option value="oxide">Oxide (#873F39)</option>
+                <option value="noir">Noir (#181817)</option>
+                <option value="stone">Stone (#A49D90)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Horizontal Available / Unavailable Size Matrix -->
+          <div class="field">
+            <div class="label-row">
+              <label>Available Sizes (tap to toggle in-stock)</label>
+              <button type="button" class="link-btn" id="selectAllSizesBtn">Select All</button>
+            </div>
+            <div class="size-matrix" id="adminSizeMatrix"></div>
+          </div>
+
+          <!-- Collection / Edit Tags -->
+          <div class="field">
+            <label>Collection Tags</label>
+            <div class="tag-checks" id="adminEditTags">
+              <label class="check-chip"><input type="checkbox" value="new" checked /> New In</label>
+              <label class="check-chip"><input type="checkbox" value="limited" /> Limited Drops</label>
+              <label class="check-chip"><input type="checkbox" value="bestsellers" /> Core / Bestseller</label>
+              <label class="check-chip"><input type="checkbox" value="outerwear" /> Outerwear</label>
+              <label class="check-chip"><input type="checkbox" value="essentials" /> Essentials</label>
+              <label class="check-chip"><input type="checkbox" value="sneakers" /> Sneakers</label>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="field">
+              <label for="prodColors">Colours (comma-separated)</label>
+              <input type="text" id="prodColors" placeholder="Noir, Bone, Stone" value="Noir, Bone" />
+            </div>
+            <div class="field">
+              <label for="prodSpecs">Material / Specs</label>
+              <input type="text" id="prodSpecs" placeholder="520 GSM COTTON · BOXY FIT" />
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="prodDesc">Description</label>
+            <textarea id="prodDesc" rows="3" placeholder="Concise architectural description of the piece..."></textarea>
+          </div>
+
+          <label class="check-inline">
+            <input type="checkbox" id="prodLookbook" />
+            <span>Feature in Homepage "Shop the Look" Spread</span>
+          </label>
+
+          <button type="submit" class="btn btn-noir btn-full" id="saveProductBtn">Publish Product to Live Store</button>
+          <p class="form-msg" id="productFormMsg" aria-live="polite"></p>
+        </form>
+      </div>
+    </aside>
+  </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 

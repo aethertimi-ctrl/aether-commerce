@@ -1,0 +1,180 @@
+/* ==========================================================================
+   AETHER WEARS — Shared Design Tokens & Primitives ("Gallery Front, Ledger Back")
+   Loaded by BOTH index.html (The Gallery) and admin.html (The Stockroom Ledger)
+   Typography: Oswald (Display) · Inter (Body/UI) · IBM Plex Mono (Data/Meta)
+   Palette: NOIR (#181817) · BONE (#F4F1EA) · OXIDE (#873F39) · VERDIGRIS (#2F4A44)
+   ========================================================================== */
+
+:root {
+  /* Core Surfaces & Ink */
+  --noir: #181817;
+  --graphite: #222220;
+  --bone: #f4f1ea;
+  --bone-warm: #eae5da;
+  --surface: #faf8f4;
+  --white: #ffffff;
+
+  /* Structural & Secondary */
+  --concrete: #d8d3c8;
+  --stone: #a49d90;
+  --pewter: #5a564f;          /* >= 6.4:1 on --bone, >= 7.1:1 on --surface */
+  --text-muted: var(--pewter);
+  --border: var(--concrete);
+  --border-strong: rgba(24, 24, 23, 0.34);
+  --border-light: rgba(244, 241, 234, 0.18);
+
+  /* Signal Hues (restrained, < 8% of viewport) */
+  --oxide: #873f39;           /* Brand accent: >= 6.4:1 with white text */
+  --oxide-tint: #f6ebe9;
+  --verdigris: #2f4a44;       /* In-stock / paid / active: >= 9.0:1 with white text */
+  --verdigris-tint: #e9f0ee;
+  --amber-ink: #6e5214;
+  --amber-tint: #f5efe0;
+
+  /* 3-Voice Type System */
+  --font-display: 'Oswald', 'Inter', sans-serif;
+  --font-hero: var(--font-display);
+  --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Sharp Architectural Shape & Motion */
+  --radius: 0px;
+  --radius-xs: 0px;
+  --radius-chip: 2px;
+  --radius-frame: 0px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-fast: 160ms;
+  --t-media: 300ms;
+  --t-drawer: 320ms;
+  --container: 1440px;
+}
+
+/* Base Reset */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 16px; }
+body {
+  font-family: var(--font-ui);
+  background: var(--bone);
+  color: var(--noir);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+img { display: block; max-width: 100%; }
+a { color: inherit; text-decoration: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: none; border: none; cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--oxide); outline-offset: 2px; }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.tabular { font-variant-numeric: tabular-nums; }
+.mono-tag, .mono-tag-light, .mono-meta, .mono-val {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.mono-tag { font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--pewter); }
+.mono-tag-light { font-size: 0.66rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--bone); }
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--oxide);
+}
+.muted { color: var(--pewter); font-size: 0.9rem; }
+.muted-xs { color: var(--pewter); font-size: 0.78rem; }
+
+/* Shared Buttons (0px corners, weighted inversion) */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 22px;
+  min-height: 44px;
+  border-radius: var(--radius);
+  font-family: var(--font-ui);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+  transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
+}
+.btn-sm { padding: 8px 14px; min-height: 36px; font-size: 0.67rem; }
+.btn-full { width: 100%; }
+.btn-noir { background: var(--noir); color: var(--bone); border-color: var(--noir); }
+.btn-noir:hover:not(:disabled) { background: var(--oxide); border-color: var(--oxide); color: var(--white); }
+.btn-outline, .btn-outline-noir { background: transparent; color: var(--noir); border-color: var(--noir); }
+.btn-outline:hover:not(:disabled), .btn-outline-noir:hover:not(:disabled) { background: var(--noir); color: var(--bone); }
+.btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+.link-btn {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--noir);
+}
+.link-btn:hover { color: var(--oxide); }
+.link-danger { color: var(--oxide); }
+
+/* Shared Status Chips (max 2px radius) */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: var(--radius-chip);
+  font-family: var(--font-mono);
+  font-size: 0.62rem;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  border: 1px solid var(--concrete);
+  background: var(--surface);
+  color: var(--noir);
+  white-space: nowrap;
+}
+.chip-ok { background: var(--verdigris-tint); color: var(--verdigris); border-color: var(--verdigris); }
+.chip-warn { background: var(--amber-tint); color: var(--amber-ink); border-color: #b48a2c; }
+.chip-alert { background: var(--oxide-tint); color: var(--oxide); border-color: var(--oxide); }
+.chip-muted { background: var(--bone-warm); color: var(--pewter); border-color: var(--stone); }
+.chip-noir { background: var(--noir); color: var(--bone); border-color: var(--noir); }
+
+/* Shared Toast */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 500;
+  background: var(--noir);
+  color: var(--bone);
+  padding: 12px 22px;
+  font-size: 0.82rem;
+  border-left: 3px solid var(--oxide);
+  max-width: min(92vw, 480px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

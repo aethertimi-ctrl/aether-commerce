@@ -55,8 +55,18 @@ function formatDate(iso) {
   });
 }
 
-function setEmptyMessage(container, text, isError = false) {
+function setEmptyMessage(container, text, isError = false, colspan = 8) {
   container.textContent = '';
+  if (container.tagName === 'TBODY') {
+    const tr = document.createElement('tr');
+    const td = document.createElement('td');
+    td.colSpan = colspan;
+    td.className = isError ? 'table-empty is-err' : 'table-empty';
+    td.textContent = text;
+    tr.appendChild(td);
+    container.appendChild(tr);
+    return;
+  }
   const p = document.createElement('p');
   p.className = isError ? 'form-msg err' : 'muted-xs';
   p.textContent = text;
@@ -133,6 +143,146 @@ const refreshOrdersBtn = document.getElementById('refreshOrdersBtn');
 const ordersList = document.getElementById('ordersList');
 
 const toastEl = document.getElementById('toast');
+
+// Ledger Shell, Views, KPIs & Drawers
+const adminSidebar = document.getElementById('adminSidebar');
+const sidebarBackdrop = document.getElementById('sidebarBackdrop');
+const sidebarToggleBtn = document.getElementById('sidebarToggleBtn');
+const sidebarCloseBtn = document.getElementById('sidebarCloseBtn');
+const topViewTitle = document.getElementById('topViewTitle');
+const topStatusText = document.getElementById('topStatusText');
+const navButtons = Array.from(document.querySelectorAll('.nav-item[data-view]'));
+const navOrdersCount = document.getElementById('navOrdersCount');
+const navCatalogCount = document.getElementById('navCatalogCount');
+
+const viewSections = {
+  orders: document.getElementById('viewOrders'),
+  catalog: document.getElementById('viewCatalog'),
+  settings: document.getElementById('viewSettings'),
+  csv: document.getElementById('viewCsv')
+};
+const viewTitles = {
+  orders: 'Orders',
+  catalog: 'Catalog',
+  settings: 'Delivery & Rates',
+  csv: 'Bulk CSV'
+};
+
+const kpiRevenue = document.getElementById('kpiRevenue');
+const kpiRevenueSub = document.getElementById('kpiRevenueSub');
+const kpiPaidCount = document.getElementById('kpiPaidCount');
+const kpiPendingCount = document.getElementById('kpiPendingCount');
+const kpiPendingCell = document.getElementById('kpiPendingCell');
+const kpiPendingSub = document.getElementById('kpiPendingSub');
+const kpiCatalogCount = document.getElementById('kpiCatalogCount');
+const kpiSoldOutMeta = document.getElementById('kpiSoldOutMeta');
+
+const orderDrawerBackdrop = document.getElementById('orderDrawerBackdrop');
+const orderDrawerRef = document.getElementById('orderDrawerRef');
+const orderDrawerBody = document.getElementById('orderDrawerBody');
+const orderDrawerCloseBtn = document.getElementById('orderDrawerCloseBtn');
+
+const editorDrawerBackdrop = document.getElementById('editorDrawerBackdrop');
+const editorDrawerCloseBtn = document.getElementById('editorDrawerCloseBtn');
+
+let lastOrderTrigger = null;
+let lastEditorTrigger = null;
+
+function openSidebar() {
+  if (!adminSidebar || !sidebarBackdrop) return;
+  adminSidebar.classList.add('open');
+  sidebarBackdrop.hidden = false;
+  if (sidebarToggleBtn) sidebarToggleBtn.setAttribute('aria-expanded', 'true');
+}
+
+function closeSidebar() {
+  if (!adminSidebar || !sidebarBackdrop) return;
+  adminSidebar.classList.remove('open');
+  sidebarBackdrop.hidden = true;
+  if (sidebarToggleBtn) sidebarToggleBtn.setAttribute('aria-expanded', 'false');
+}
+
+function switchView(viewKey) {
+  if (!viewSections[viewKey]) return;
+  Object.entries(viewSections).forEach(([k, el]) => {
+    if (el) el.hidden = k !== viewKey;
+  });
+  navButtons.forEach((btn) => {
+    const active = btn.dataset.view === viewKey;
+    btn.classList.toggle('active', active);
+    if (active) btn.setAttribute('aria-current', 'page');
+    else btn.removeAttribute('aria-current');
+  });
+  if (topViewTitle) topViewTitle.textContent = viewTitles[viewKey] || 'Ledger';
+  closeSidebar();
+}
+
+function openEditorDrawer() {
+  if (!editorDrawerBackdrop) return;
+  lastEditorTrigger = document.activeElement;
+  editorDrawerBackdrop.hidden = false;
+  document.body.style.overflow = 'hidden';
+  prodName.focus();
+}
+
+function closeEditorDrawer() {
+  if (!editorDrawerBackdrop) return;
+  editorDrawerBackdrop.hidden = true;
+  document.body.style.overflow = '';
+  if (lastEditorTrigger && typeof lastEditorTrigger.focus === 'function') lastEditorTrigger.focus();
+}
+
+function closeOrderDrawer() {
+  if (!orderDrawerBackdrop) return;
+  orderDrawerBackdrop.hidden = true;
+  document.body.style.overflow = '';
+  if (lastOrderTrigger && typeof lastOrderTrigger.focus === 'function') lastOrderTrigger.focus();
+}
+
+function updateKpis() {
+  const paidOrders = liveOrders.filter((o) => String(o.payment_status || '').toLowerCase() === 'paid');
+  const pendingOrders = liveOrders.filter((o) => String(o.payment_status || 'pending').toLowerCase() === 'pending');
+  const failedOrAband = liveOrders.filter((o) => ['failed', 'abandoned'].includes(String(o.payment_status || '').toLowerCase()));
+  const paidRevenue = paidOrders.reduce((sum, o) => sum + (Number(o.total_ngn) || 0), 0);
+  const unpaidTotal = pendingOrders.length + failedOrAband.length;
+  const soldOutCount = liveProducts.filter((p) => p.availability === 'sold-out').length;
+
+  if (kpiRevenue) kpiRevenue.textContent = formatNgn(paidRevenue);
+  if (kpiRevenueSub) kpiRevenueSub.textContent = paidOrders.length ? `${paidOrders.length} verified order${paidOrders.length === 1 ? '' : 's'}` : 'No paid orders yet';
+  if (kpiPaidCount) kpiPaidCount.textContent = String(paidOrders.length);
+  if (kpiPendingCount) kpiPendingCount.textContent = String(unpaidTotal);
+  if (kpiPendingSub) kpiPendingSub.textContent = `${pendingOrders.length} pending · ${failedOrAband.length} failed/abandoned`;
+  if (kpiPendingCell) kpiPendingCell.classList.toggle('has-attention', pendingOrders.length > 0);
+  if (kpiCatalogCount) kpiCatalogCount.textContent = String(liveProducts.length);
+  if (kpiSoldOutMeta) kpiSoldOutMeta.textContent = `${soldOutCount} sold out`;
+  if (navOrdersCount) navOrdersCount.textContent = String(liveOrders.length);
+  if (navCatalogCount) navCatalogCount.textContent = String(liveProducts.length);
+}
+
+if (sidebarToggleBtn) sidebarToggleBtn.addEventListener('click', openSidebar);
+if (sidebarCloseBtn) sidebarCloseBtn.addEventListener('click', closeSidebar);
+if (sidebarBackdrop) sidebarBackdrop.addEventListener('click', closeSidebar);
+navButtons.forEach((btn) => btn.addEventListener('click', () => switchView(btn.dataset.view)));
+
+if (editorDrawerCloseBtn) editorDrawerCloseBtn.addEventListener('click', closeEditorDrawer);
+if (editorDrawerBackdrop) {
+  editorDrawerBackdrop.addEventListener('click', (e) => {
+    if (e.target === editorDrawerBackdrop) closeEditorDrawer();
+  });
+}
+if (orderDrawerCloseBtn) orderDrawerCloseBtn.addEventListener('click', closeOrderDrawer);
+if (orderDrawerBackdrop) {
+  orderDrawerBackdrop.addEventListener('click', (e) => {
+    if (e.target === orderDrawerBackdrop) closeOrderDrawer();
+  });
+}
+
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  if (orderDrawerBackdrop && !orderDrawerBackdrop.hidden) closeOrderDrawer();
+  else if (editorDrawerBackdrop && !editorDrawerBackdrop.hidden) closeEditorDrawer();
+  else if (adminSidebar && adminSidebar.classList.contains('open')) closeSidebar();
+});
 
 let toastTimer = null;
 function showToast(msg) {
@@ -441,13 +591,14 @@ function renderInventory() {
     : liveProducts;
 
   liveCount.textContent = String(liveProducts.length);
+  updateKpis();
 
   if (!list.length) {
     setEmptyMessage(
       inventoryList,
       liveProducts.length
         ? 'No products match your filter.'
-        : 'No products in Supabase yet. Add a piece on the left or click "Import Sample Products".'
+        : 'No products in Supabase yet. Click "+ Add Product" or import from Bulk CSV.'
     );
     return;
   }
@@ -459,28 +610,32 @@ function renderInventory() {
       const sku = escapeHtml(p.sku);
       const cat = escapeHtml(p.category);
       const sub = escapeHtml(p.sub_category);
-      const avail = escapeHtml((p.availability || 'in-stock').toUpperCase());
+      const availRaw = String(p.availability || 'in-stock').toLowerCase();
+      const chipCls = availRaw === 'sold-out' ? 'chip-alert' : availRaw === 'limited' ? 'chip-warn' : 'chip-ok';
+      const availLabel = availRaw === 'sold-out' ? 'SOLD OUT' : availRaw === 'limited' ? 'LIMITED' : 'IN STOCK';
       const id = escapeHtml(p.id);
       const sizeCount = Array.isArray(p.available_sizes) ? p.available_sizes.length : 0;
       const priceStr = `$${Number(p.price || 0).toLocaleString()}`;
       return `
-      <div class="inv-row">
-        <img src="${imgUrl}" alt="${name}" />
-        <div>
-          <div class="inv-top">
-            <span>${name}</span>
-            <span>${escapeHtml(priceStr)}</span>
-          </div>
-          <p class="inv-meta">${sku} &middot; ${cat}/${sub} &middot; ${avail} &middot; ${sizeCount} sizes</p>
-          <div class="inv-actions">
+      <tr>
+        <td class="thumb-col"><img src="${imgUrl}" alt="${name}" class="table-thumb" loading="lazy" /></td>
+        <td>
+          <div class="table-primary">${name}</div>
+          <div class="table-secondary mono-meta">${p.badge ? escapeHtml(p.badge) : `${sub}`}</div>
+        </td>
+        <td class="hide-sm mono-meta">${sku}</td>
+        <td class="hide-md">${cat} / ${sub}</td>
+        <td class="hide-md mono-meta tabular">${sizeCount} active</td>
+        <td><span class="chip ${chipCls}">${escapeHtml(availLabel)}</span></td>
+        <td class="num-col mono-val tabular">${escapeHtml(priceStr)}</td>
+        <td class="action-col">
+          <div class="row-actions">
             <button type="button" class="inv-btn" data-edit-id="${id}">Edit</button>
-            <button type="button" class="inv-btn" data-toggle-stock="${id}">
-              ${p.availability === 'sold-out' ? 'Mark In Stock' : 'Mark Sold Out'}
-            </button>
+            <button type="button" class="inv-btn" data-toggle-stock="${id}">${availRaw === 'sold-out' ? 'Restock' : 'Sold Out'}</button>
             <button type="button" class="inv-btn danger" data-delete-id="${id}">Delete</button>
           </div>
-        </div>
-      </div>
+        </td>
+      </tr>
     `;
     })
     .join('');
@@ -490,12 +645,12 @@ adminSearch.addEventListener('input', renderInventory);
 refreshBtn.addEventListener('click', () => {
   fetchInventory();
   fetchOrders();
+  if (topStatusText) topStatusText.textContent = `Synced ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 });
 
 newProductScrollBtn.addEventListener('click', () => {
   resetForm();
-  document.getElementById('editorPanel').scrollIntoView({ behavior: 'smooth' });
-  prodName.focus();
+  openEditorDrawer();
 });
 
 // CSV Bulk Upload (validation & merge logic lives in csv-import.js -> window.AetherCsv)
@@ -732,6 +887,7 @@ productForm.addEventListener('submit', async (e) => {
     }
     showToast(isEdit ? 'Product updated live.' : 'Product published live.');
     resetForm();
+    closeEditorDrawer();
     fetchInventory();
   } catch (err) {
     productFormMsg.textContent = `Save failed: ${err.message}`;
@@ -791,10 +947,10 @@ inventoryList.addEventListener('click', async (e) => {
     currentImages = [...(p.images || [])].map((u) => sanitizeUrl(u));
     renderThumbnails();
 
-    formTitle.textContent = `Editing: ${p.name}`;
+    formTitle.textContent = `Edit: ${p.name}`;
     saveProductBtn.textContent = 'Update Live Product';
     cancelEditBtn.hidden = false;
-    document.getElementById('editorPanel').scrollIntoView({ behavior: 'smooth' });
+    openEditorDrawer();
   }
 
   if (stockBtn) {
@@ -919,6 +1075,93 @@ async function fetchOrders() {
   }
 }
 
+function orderStatusChipClass(statusRaw) {
+  if (statusRaw === 'paid') return 'chip-ok';
+  if (statusRaw === 'pending') return 'chip-warn';
+  if (statusRaw === 'failed') return 'chip-alert';
+  return 'chip-muted';
+}
+
+function zoneLabelFor(zone) {
+  if (zone === 'local') return 'Nigeria Local';
+  if (zone === 'africa') return 'Pan-African DHL';
+  if (zone === 'international') return 'International';
+  return zone || '—';
+}
+
+function openOrderDetail(ref) {
+  const o = liveOrders.find((row) => String(row.reference) === String(ref));
+  if (!o || !orderDrawerBackdrop || !orderDrawerBody) return;
+  lastOrderTrigger = document.activeElement;
+
+  const statusRaw = String(o.payment_status || 'pending').toLowerCase();
+  const env = String(o.environment || 'test').toUpperCase();
+  const items = Array.isArray(o.items) ? o.items : [];
+  const itemsHtml = items.length
+    ? items
+        .map((it) => {
+          const qty = Number(it.qty || 1);
+          const name = escapeHtml(it.name || it.id || 'Item');
+          const sku = it.sku ? ` · ${escapeHtml(it.sku)}` : '';
+          const meta = [it.size, it.color].filter(Boolean).map(escapeHtml).join(' · ');
+          const line = it.line_total_ngn != null
+            ? escapeHtml(formatNgn(it.line_total_ngn))
+            : it.price != null
+              ? `$${Number(it.price).toLocaleString()}`
+              : '—';
+          return `<li class="detail-item-row"><div><strong>${qty}&times; ${name}</strong><div class="table-secondary mono-meta">${meta || '—'}${sku}</div></div><span class="mono-val tabular">${line}</span></li>`;
+        })
+        .join('')
+    : '<li class="muted-xs">No item breakdown stored.</li>';
+
+  const discountRow =
+    Number(o.discount_ngn) > 0
+      ? `<div class="detail-total-row"><span>Discount${o.promo_code ? ` (${escapeHtml(o.promo_code)})` : ''}</span><span class="tabular">-${escapeHtml(formatNgn(o.discount_ngn))}</span></div>`
+      : '';
+
+  if (orderDrawerRef) orderDrawerRef.textContent = o.reference || '—';
+  orderDrawerBody.innerHTML = `
+    <div class="detail-section">
+      <div class="detail-badges">
+        <span class="chip ${orderStatusChipClass(statusRaw)}">${escapeHtml(statusRaw)}</span>
+        <span class="chip chip-noir">${escapeHtml(env)}</span>
+        ${o.paystack_channel ? `<span class="chip">${escapeHtml(String(o.paystack_channel).toUpperCase())}</span>` : ''}
+      </div>
+      <p class="table-secondary mono-meta">Created: ${escapeHtml(formatDate(o.created_at))}</p>
+      ${o.paid_at ? `<p class="table-secondary mono-meta">Paid: ${escapeHtml(formatDate(o.paid_at))}</p>` : ''}
+      ${o.paystack_transaction_id ? `<p class="table-secondary mono-meta">Paystack ID: ${escapeHtml(o.paystack_transaction_id)}</p>` : ''}
+    </div>
+    <div class="detail-section">
+      <p class="detail-label">Customer</p>
+      <p class="table-primary">${escapeHtml(o.customer_name || '—')}</p>
+      <p class="muted-xs">${escapeHtml(o.customer_email || '—')}</p>
+      <p class="muted-xs mono-meta">${escapeHtml(o.customer_phone || '—')}</p>
+    </div>
+    <div class="detail-section">
+      <p class="detail-label">Delivery (${escapeHtml(zoneLabelFor(o.delivery_zone))})</p>
+      <p>${escapeHtml(o.address || '—')}</p>
+      <p class="muted-xs">${escapeHtml([o.city, o.country].filter(Boolean).join(', ') || '—')}</p>
+    </div>
+    <div class="detail-section">
+      <p class="detail-label">Items (${items.length})</p>
+      <ul class="detail-items">${itemsHtml}</ul>
+    </div>
+    <div class="detail-section">
+      <p class="detail-label">Totals (${escapeHtml(o.currency || 'NGN')})</p>
+      <div class="detail-totals">
+        <div class="detail-total-row"><span>Subtotal</span><span class="tabular">${escapeHtml(formatNgn(o.subtotal_ngn))}</span></div>
+        ${discountRow}
+        <div class="detail-total-row"><span>Delivery</span><span class="tabular">${Number(o.delivery_ngn) === 0 ? 'Complimentary' : escapeHtml(formatNgn(o.delivery_ngn))}</span></div>
+        <div class="detail-total-row detail-total-main"><span>Total</span><span class="tabular">${escapeHtml(formatNgn(o.total_ngn))}</span></div>
+      </div>
+    </div>
+  `;
+
+  orderDrawerBackdrop.hidden = false;
+  document.body.style.overflow = 'hidden';
+  if (orderDrawerCloseBtn) orderDrawerCloseBtn.focus();
+}
+
 function renderOrders() {
   const statusFilter = orderStatusFilter.value;
   const q = orderSearch.value.trim().toLowerCase();
@@ -933,6 +1176,7 @@ function renderOrders() {
   });
 
   ordersCount.textContent = String(filtered.length);
+  updateKpis();
 
   if (!filtered.length) {
     setEmptyMessage(
@@ -945,82 +1189,39 @@ function renderOrders() {
   ordersList.innerHTML = filtered
     .map((o) => {
       const statusRaw = String(o.payment_status || 'pending').toLowerCase();
-      const statusClass = ['paid', 'pending', 'failed', 'abandoned'].includes(statusRaw)
-        ? `status-${statusRaw}`
-        : 'status-pending';
       const env = escapeHtml((o.environment || 'test').toUpperCase());
-      const items = Array.isArray(o.items) ? o.items : [];
-      const itemsHtml = items.length
-        ? items
-            .map((it) => {
-              const qty = Number(it.qty || 1);
-              const name = escapeHtml(it.name || it.id || 'Item');
-              const meta = [it.size, it.color].filter(Boolean).map(escapeHtml).join(' · ');
-              const line = it.line_total_ngn != null
-                ? ` — ${escapeHtml(formatNgn(it.line_total_ngn))}`
-                : it.price != null
-                  ? ` — $${Number(it.price).toLocaleString()}`
-                  : '';
-              return `<li>${qty}&times; ${name}${meta ? ` (${meta})` : ''}${line}</li>`;
-            })
-            .join('')
-        : '<li>No item breakdown stored</li>';
-
-      const zoneLabel =
-        o.delivery_zone === 'local'
-          ? 'Nigeria Local'
-          : o.delivery_zone === 'africa'
-            ? 'Pan-African DHL'
-            : escapeHtml(o.delivery_zone || '—');
-
-      const discountRow =
-        Number(o.discount_ngn) > 0
-          ? `<span>Discount${o.promo_code ? ` (${escapeHtml(o.promo_code)})` : ''}: -${escapeHtml(formatNgn(o.discount_ngn))}</span>`
-          : '';
-
+      const ref = escapeHtml(o.reference || '—');
+      const itemsCount = Array.isArray(o.items) ? o.items.length : 0;
       return `
-      <article class="order-card">
-        <div class="order-card-top">
-          <div class="order-ref-group">
-            <span class="order-ref">${escapeHtml(o.reference || '—')}</span>
-            <span class="order-date">${escapeHtml(formatDate(o.created_at))}${o.paid_at ? ` · Paid ${escapeHtml(formatDate(o.paid_at))}` : ''}</span>
-          </div>
-          <div class="order-badges">
-            <span class="env-pill">${env}</span>
-            <span class="status-pill ${statusClass}">${escapeHtml(statusRaw)}</span>
-          </div>
-        </div>
-        <div class="order-grid">
-          <div>
-            <p class="order-block-label">Customer</p>
-            <p><strong>${escapeHtml(o.customer_name || '—')}</strong></p>
-            <p class="muted-xs">${escapeHtml(o.customer_email || '—')}</p>
-            <p class="muted-xs">${escapeHtml(o.customer_phone || '—')}</p>
-          </div>
-          <div>
-            <p class="order-block-label">Delivery (${zoneLabel})</p>
-            <p>${escapeHtml(o.address || '—')}</p>
-            <p class="muted-xs">${escapeHtml([o.city, o.country].filter(Boolean).join(', ') || '—')}</p>
-          </div>
-          <div>
-            <p class="order-block-label">Totals (${escapeHtml(o.currency || 'NGN')})</p>
-            <div class="order-totals">
-              <span>Subtotal: ${escapeHtml(formatNgn(o.subtotal_ngn))}</span>
-              ${discountRow}
-              <span>Delivery: ${Number(o.delivery_ngn) === 0 ? 'Complimentary' : escapeHtml(formatNgn(o.delivery_ngn))}</span>
-              <span class="order-total-main">Total: ${escapeHtml(formatNgn(o.total_ngn))}</span>
-            </div>
-          </div>
-        </div>
-        <div>
-          <p class="order-block-label">Items (${items.length})</p>
-          <ul class="order-items-list">${itemsHtml}</ul>
-        </div>
-      </article>
+      <tr class="order-row" data-order-ref="${ref}" tabindex="0" aria-label="Inspect order ${ref}">
+        <td class="mono-meta">${ref}</td>
+        <td class="hide-sm mono-meta">${escapeHtml(formatDate(o.created_at))}</td>
+        <td>
+          <div class="table-primary">${escapeHtml(o.customer_name || '—')}</div>
+          <div class="table-secondary">${itemsCount} item${itemsCount === 1 ? '' : 's'} &middot; ${escapeHtml(o.customer_email || '—')}</div>
+        </td>
+        <td class="hide-md">${escapeHtml(zoneLabelFor(o.delivery_zone))}</td>
+        <td class="hide-sm"><span class="chip chip-noir">${env}</span></td>
+        <td><span class="chip ${orderStatusChipClass(statusRaw)}">${escapeHtml(statusRaw)}</span></td>
+        <td class="num-col mono-val tabular"><strong>${escapeHtml(formatNgn(o.total_ngn))}</strong></td>
+        <td class="action-col"><button type="button" class="inv-btn" data-order-ref="${ref}">View</button></td>
+      </tr>
     `;
     })
     .join('');
 }
+
+ordersList.addEventListener('click', (e) => {
+  const row = e.target.closest('[data-order-ref]');
+  if (row) openOrderDetail(row.dataset.orderRef);
+});
+ordersList.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const row = e.target.closest('tr[data-order-ref]');
+  if (!row) return;
+  e.preventDefault();
+  openOrderDetail(row.dataset.orderRef);
+});
 
 orderStatusFilter.addEventListener('change', renderOrders);
 orderSearch.addEventListener('input', renderOrders);
@@ -1031,6 +1232,7 @@ function enterDashboard() {
   dashboardSection.hidden = false;
   signOutBtn.hidden = false;
   updateRoleWarning();
+  switchView('orders');
   clearInterval(refreshIntervalId);
   refreshIntervalId = setInterval(() => {
     ensureFreshSession();
@@ -1039,6 +1241,7 @@ function enterDashboard() {
   fetchStoreSettings();
   fetchInventory();
   fetchOrders();
+  if (topStatusText) topStatusText.textContent = session?.user?.email ? `Signed in as ${session.user.email}` : 'Authenticated session active';
 }
 
 // Init

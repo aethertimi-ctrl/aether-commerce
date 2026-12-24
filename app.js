@@ -64,6 +64,52 @@ const CART_STORAGE_KEY = 'aether_wears_cart_v2';
 const PROMO_STORAGE_KEY = 'aether_wears_promo_v1';
 const CURRENCY_STORAGE_KEY = 'aether_wears_currency_v1';
 
+const LAST_CHECKOUT_SNAPSHOT_KEY = 'aether_last_checkout_snapshot_v1';
+
+// Sanitize errors so raw server, SQL, HTTP, or browser network errors NEVER show to shoppers
+function toCustomerMessage(err, context = 'checkout') {
+  const raw = String(err?.message || err || '').trim();
+
+  // Offline or browser fetch failure (e.g. iOS Safari "Load failed", Chrome "Failed to fetch")
+  if (
+    (typeof navigator !== 'undefined' && navigator.onLine === false) ||
+    /^(load failed|failed to fetch|networkerror|network request failed|fetch failed|the internet connection appears to be offline)/i.test(raw)
+  ) {
+    return context === 'newsletter'
+      ? 'Connection interrupted. Please check your internet connection and try again.'
+      : 'Connection interrupted. Please check your internet connection and try again, or place your order via WhatsApp.';
+  }
+
+  // Whitelisted intentional shopper-facing validation messages
+  if (/first order only/i.test(raw)) {
+    return 'Promo code AETHER10 is valid on your first order only.';
+  }
+  if (/invalid promo code/i.test(raw)) {
+    return 'That promo code is not valid.';
+  }
+  if (/too many checkout attempts/i.test(raw)) {
+    return raw;
+  }
+  if (/is currently sold out|is unavailable for/i.test(raw)) {
+    return raw;
+  }
+  if (/missing required customer|valid email address|positive whole number|cart must contain|international orders/i.test(raw)) {
+    return raw;
+  }
+  if (/does not match country/i.test(raw)) {
+    return 'Selected delivery region does not match the chosen country.';
+  }
+
+  // Everything else (500s, DB errors, permission errors, Paystack init internals) gets friendly retail copy
+  if (context === 'verify') {
+    return 'We could not confirm your payment status right now. Please check your email or message our WhatsApp Concierge with your order reference.';
+  }
+  if (context === 'newsletter') {
+    return 'Unable to complete your subscription right now. Please try again shortly.';
+  }
+  return 'Online payment is temporarily unavailable. Please try again shortly or send your order via WhatsApp.';
+}
+
 // Security Helpers: Strict HTML Escaping & URL Sanitization
 function escapeHtml(value) {
   return String(value ?? '')
@@ -244,6 +290,31 @@ const newsletterEmail = document.getElementById('newsletterEmail');
 const newsletterStatus = document.getElementById('newsletterStatus');
 const directWhatsappBtn = document.getElementById('directWhatsappBtn');
 const toastEl = document.getElementById('toast');
+
+// Digital Receipt, Size Guide & Shipping Modals
+const orderReceiptCard = document.getElementById('orderReceiptCard');
+const reviewCheckoutFlow = document.getElementById('reviewCheckoutFlow');
+const reviewFooterActions = document.getElementById('reviewFooterActions');
+const receiptDateText = document.getElementById('receiptDateText');
+const receiptRefText = document.getElementById('receiptRefText');
+const receiptItemsSection = document.getElementById('receiptItemsSection');
+const receiptItemsList = document.getElementById('receiptItemsList');
+const receiptDeliverySection = document.getElementById('receiptDeliverySection');
+const receiptAddressText = document.getElementById('receiptAddressText');
+const receiptTotalText = document.getElementById('receiptTotalText');
+const printReceiptBtn = document.getElementById('printReceiptBtn');
+const receiptWhatsappBtn = document.getElementById('receiptWhatsappBtn');
+const receiptDoneBtn = document.getElementById('receiptDoneBtn');
+
+const sizeGuideModal = document.getElementById('sizeGuideModal');
+const sizeGuideCloseBtn = document.getElementById('sizeGuideCloseBtn');
+const sgTabClothing = document.getElementById('sgTabClothing');
+const sgTabSneakers = document.getElementById('sgTabSneakers');
+const sgPanelClothing = document.getElementById('sgPanelClothing');
+const sgPanelSneakers = document.getElementById('sgPanelSneakers');
+
+const shippingModal = document.getElementById('shippingModal');
+const shippingModalCloseBtn = document.getElementById('shippingModalCloseBtn');
 
 let toastTimer = null;
 function showToast(msg) {
@@ -967,10 +1038,77 @@ function clearServerConfirm() {
   if (serverConfirmBox) serverConfirmBox.hidden = true;
 }
 
+function hideOrderReceipt() {
+  if (orderReceiptCard) orderReceiptCard.hidden = true;
+  if (reviewCheckoutFlow) reviewCheckoutFlow.hidden = false;
+  if (reviewFooterActions) reviewFooterActions.hidden = false;
+}
+
+function showOrderReceipt(data, snapshot) {
+  if (!orderReceiptCard) return;
+  if (reviewCheckoutFlow) reviewCheckoutFlow.hidden = true;
+  if (reviewFooterActions) reviewFooterActions.hidden = true;
+
+  const ref = String(data.reference || '—');
+  const totalFormatted = fmtNgn(data.total_ngn);
+  if (receiptRefText) receiptRefText.textContent = ref;
+  if (receiptTotalText) receiptTotalText.textContent = totalFormatted;
+  if (receiptDateText) {
+    receiptDateText.textContent = new Date().toLocaleString('en-GB', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  }
+
+  const items = Array.isArray(snapshot?.items) ? snapshot.items : [];
+  if (receiptItemsSection && receiptItemsList) {
+    if (items.length) {
+      receiptItemsList.innerHTML = items
+        .map(
+          (it) => `
+          <div class="review-line">
+            <div>
+              <strong>${escapeHtml(it.qty)}&times; ${escapeHtml(it.name)}</strong>
+              <p class="review-line-meta">${escapeHtml(it.size)} &middot; ${escapeHtml(it.color)}</p>
+            </div>
+            ${it.lineTotalNgn ? `<span class="mono-val">${escapeHtml(fmtNgn(it.lineTotalNgn))}</span>` : ''}
+          </div>
+        `
+        )
+        .join('');
+      receiptItemsSection.hidden = false;
+    } else {
+      receiptItemsSection.hidden = true;
+    }
+  }
+
+  if (receiptDeliverySection && receiptAddressText) {
+    const addrParts = [snapshot?.customerName, snapshot?.address, snapshot?.city, snapshot?.country].filter(Boolean);
+    if (addrParts.length) {
+      receiptAddressText.textContent = addrParts.join(' · ');
+      receiptDeliverySection.hidden = false;
+    } else {
+      receiptDeliverySection.hidden = true;
+    }
+  }
+
+  if (receiptWhatsappBtn) {
+    const waMsg = encodeURIComponent(
+      `Hello ${STORE_CONFIG.brandName}, my payment is confirmed for Order Reference ${ref} (${totalFormatted}).`
+    );
+    receiptWhatsappBtn.href = `https://wa.me/${STORE_CONFIG.whatsappNumber}?text=${waMsg}`;
+  }
+
+  orderReceiptCard.hidden = false;
+}
+
 function renderOrderReview() {
   syncDeliveryZoneOptionLabels();
   const { totalQty, subtotal, discount, freeDelivery, delivery, total } = calculateTotals();
-  reviewOrderRef.textContent = state.currentOrderRef || 'Pending reference';
+  reviewOrderRef.textContent = state.currentOrderRef || 'Pending';
 
   reviewItemsList.innerHTML = state.cart
     .map(
@@ -990,7 +1128,7 @@ function renderOrderReview() {
     <div class="summary-line"><span>Items (${escapeHtml(totalQty)})</span><span class="mono-val">${escapeHtml(fmt(subtotal, 'NGN'))}</span></div>
     ${discount > 0 ? `<div class="summary-line"><span>Promo (${escapeHtml(state.promoCode)})</span><span class="mono-val discount-val">-${escapeHtml(fmt(discount, 'NGN'))}</span></div>` : ''}
     <div class="summary-line"><span>${escapeHtml(STORE_CONFIG.deliveryLabels[state.deliveryZone])}</span><span class="mono-val">${freeDelivery ? 'Complimentary' : escapeHtml(fmt(delivery, 'NGN'))}</span></div>
-    <div class="summary-line summary-total"><span>Estimated Total (NGN)</span><span class="mono-val">${escapeHtml(fmt(total, 'NGN'))}</span></div>
+    <div class="summary-line summary-total"><span>Order Total (NGN)</span><span class="mono-val">${escapeHtml(fmt(total, 'NGN'))}</span></div>
   `;
 
   const liveReady = state.inventoryStatus === 'ready' && PRODUCTS.length > 0;
@@ -998,22 +1136,24 @@ function renderOrderReview() {
 
   if (checkoutPolicyNote) {
     checkoutPolicyNote.textContent = '';
-    const strong = document.createElement('strong');
     if (!liveReady) {
-      strong.textContent = 'Online Payment Disabled: ';
-      checkoutPolicyNote.append(strong, 'Live inventory is not loaded. Refresh when products are available.');
+      const strong = document.createElement('strong');
+      strong.textContent = 'Online Checkout Paused: ';
+      checkoutPolicyNote.append(
+        strong,
+        `You can still send your order directly via WhatsApp Concierge (${STORE_CONFIG.whatsappDisplay}).`
+      );
+      checkoutPolicyNote.hidden = false;
     } else if (isIntl) {
-      strong.textContent = 'International Payment Notice: ';
+      const strong = document.createElement('strong');
+      strong.textContent = 'International Delivery: ';
       checkoutPolicyNote.append(
         strong,
-        `International orders are currently valid only via WhatsApp (${STORE_CONFIG.whatsappDisplay}). Tap below to send your order summary for international payment & DHL dispatch details.`
+        `International orders are completed via our WhatsApp Concierge (${STORE_CONFIG.whatsappDisplay}) for DHL Worldwide dispatch.`
       );
+      checkoutPolicyNote.hidden = false;
     } else {
-      strong.textContent = 'Paystack (₦ NGN): ';
-      checkoutPolicyNote.append(
-        strong,
-        `Pay online in Naira via Paystack (totals verified server-side before payment opens) or order via WhatsApp (${STORE_CONFIG.whatsappDisplay}).`
-      );
+      checkoutPolicyNote.hidden = true;
     }
   }
 
@@ -1112,8 +1252,17 @@ removePromoBtn.addEventListener('click', () => {
   renderCart();
 });
 
-reviewOrderBtn.addEventListener('click', () => { if (state.cart.length) showBagView('review'); });
-backToBagBtn.addEventListener('click', () => { clearServerConfirm(); showBagView('cart'); });
+reviewOrderBtn.addEventListener('click', () => {
+  if (state.cart.length) {
+    hideOrderReceipt();
+    showBagView('review');
+  }
+});
+backToBagBtn.addEventListener('click', () => {
+  hideOrderReceipt();
+  clearServerConfirm();
+  showBagView('cart');
+});
 
 function validateCheckoutDetails(requireEmail = false) {
   const emailVal = custEmail ? custEmail.value.trim() : '';
@@ -1168,11 +1317,11 @@ async function verifyPaystackTransaction(reference, clientAbandoned = false) {
   if (!cfg || !cfg.functionsUrl) return;
 
   if (!REF_PATTERN.test(reference)) {
-    setPaymentBanner('failed', 'Invalid Payment Reference', `Reference "${reference}" is not a valid AETHER WEARS transaction reference.`);
+    setPaymentBanner('failed', 'Invalid Order Reference', 'We could not recognize that order reference.');
     return;
   }
 
-  setPaymentBanner('pending', 'Verifying Payment...', `Checking reference ${reference} with Paystack server.`);
+  setPaymentBanner('pending', 'Confirming Payment...', 'Checking your payment status.');
 
   try {
     const res = await fetch(`${cfg.functionsUrl}/paystack-verify`, {
@@ -1183,46 +1332,67 @@ async function verifyPaystackTransaction(reference, clientAbandoned = false) {
       },
       body: JSON.stringify({ reference, client_abandoned: clientAbandoned })
     });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'Could not verify payment.');
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || 'Verification unavailable');
 
     if (data.payment_status === 'paid') {
-      const envTag = data.environment === 'live' ? 'LIVE' : data.environment === 'test' ? 'TEST MODE' : '';
-      setPaymentBanner(
-        'paid',
-        envTag ? `Payment Confirmed (${envTag})` : 'Payment Confirmed',
-        `Reference: ${data.reference} · Verified Total: ${fmtNgn(data.total_ngn)}. Thank you for shopping AETHER WEARS.`
-      );
+      let snapshot = null;
+      try {
+        const savedSnap = JSON.parse(sessionStorage.getItem(LAST_CHECKOUT_SNAPSHOT_KEY));
+        if (savedSnap && savedSnap.reference === data.reference) snapshot = savedSnap;
+      } catch {
+        // ignore
+      }
+      if (!snapshot && state.cart.length) {
+        snapshot = {
+          reference: data.reference,
+          customerName: custName.value.trim(),
+          address: custAddress.value.trim(),
+          city: custCity.value.trim(),
+          country: custCountry.value,
+          items: state.cart.map((c) => ({
+            name: c.name,
+            size: c.size,
+            color: c.color,
+            qty: c.qty,
+            lineTotalNgn: Math.round(c.unitPrice * STORE_CONFIG.currencies.NGN.rate) * c.qty
+          }))
+        };
+      }
+
+      setPaymentBanner(null);
       state.cart = [];
       state.promoCode = null;
       state.currentOrderRef = null;
       clearServerConfirm();
       saveStorage(CART_STORAGE_KEY, []);
       saveStorage(PROMO_STORAGE_KEY, null);
+      try { sessionStorage.removeItem(LAST_CHECKOUT_SNAPSHOT_KEY); } catch { /* ignore */ }
       renderCart();
       if (paystackCheckoutBtn) paystackCheckoutBtn.disabled = true;
-      showToast('Paystack NGN payment verified & order confirmed.');
+      showOrderReceipt(data, snapshot);
+      showToast('Order confirmed. Thank you for shopping AETHER WEARS.');
     } else if (data.payment_status === 'failed') {
       setPaymentBanner(
         'failed',
-        'Payment Declined / Failed',
-        `${data.gateway_response || 'Transaction was declined.'} You can retry below or order via WhatsApp.`
+        'Payment Not Completed',
+        'Your card or bank declined the transaction. You can try again below or order via WhatsApp.'
       );
     } else if (data.payment_status === 'abandoned') {
       setPaymentBanner(
         'abandoned',
-        'Payment Incomplete',
-        `Checkout was closed before completion (Ref: ${reference}). Your bag is still saved so you can retry anytime.`
+        'Checkout Closed',
+        'Payment was closed before completion. Your items are still saved in your bag whenever you are ready.'
       );
     } else {
       setPaymentBanner(
         'pending',
-        'Payment Pending',
-        `Reference ${reference} is still processing. Check back shortly once Paystack confirms.`
+        'Payment Processing',
+        `Order ${reference} is still being confirmed. Please check back shortly.`
       );
     }
   } catch (err) {
-    setPaymentBanner('failed', 'Verification Error', err.message || 'Unable to verify transaction.');
+    setPaymentBanner('failed', 'Could Not Confirm Payment Yet', toCustomerMessage(err, 'verify'));
   }
 }
 
@@ -1238,7 +1408,7 @@ if (paystackCheckoutBtn) {
 
     const cfg = window.AETHER_SUPABASE;
     if (!cfg || !cfg.functionsUrl) {
-      setPaymentBanner('failed', 'Configuration Error', 'Paystack backend endpoint is not configured.');
+      setPaymentBanner('failed', 'Unable to Start Checkout', 'Online payment is temporarily unavailable. Please place your order via WhatsApp.');
       return;
     }
 
@@ -1262,9 +1432,9 @@ if (paystackCheckoutBtn) {
     };
 
     paystackCheckoutBtn.disabled = true;
-    paystackCheckoutBtn.textContent = 'Calculating Server Total...';
+    paystackCheckoutBtn.textContent = 'Preparing Checkout...';
     clearServerConfirm();
-    setPaymentBanner('pending', 'Calculating Server-Verified Total...', 'Confirming live inventory and NGN pricing.');
+    setPaymentBanner('pending', 'Preparing Checkout...', 'Confirming availability and order total.');
 
     try {
       const res = await fetch(`${cfg.functionsUrl}/paystack-initialize`, {
@@ -1275,31 +1445,60 @@ if (paystackCheckoutBtn) {
         },
         body: JSON.stringify(payload)
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.access_code) {
-        throw new Error(data.error || 'Could not initialize Paystack transaction.');
+        throw new Error(data.error || 'Checkout unavailable');
       }
 
       state.currentOrderRef = data.reference;
       state.pendingPaystackSession = data;
       reviewOrderRef.textContent = data.reference;
 
-      // Update totals display with strictly server-calculated NGN values BEFORE opening Paystack
+      try {
+        sessionStorage.setItem(
+          LAST_CHECKOUT_SNAPSHOT_KEY,
+          JSON.stringify({
+            reference: data.reference,
+            customerName: payload.customer_name,
+            address: payload.address,
+            city: payload.city,
+            country: payload.country,
+            items: Array.isArray(data.items)
+              ? data.items.map((it) => ({
+                  name: it.name,
+                  size: it.size,
+                  color: it.color,
+                  qty: it.qty,
+                  lineTotalNgn: it.line_total_ngn
+                }))
+              : state.cart.map((c) => ({
+                  name: c.name,
+                  size: c.size,
+                  color: c.color,
+                  qty: c.qty,
+                  lineTotalNgn: null
+                }))
+          })
+        );
+      } catch {
+        // ignore storage quota errors
+      }
+
+      // Display authoritative NGN totals in clean retail language before opening Paystack
       reviewTotalsBlock.innerHTML = `
-        <div class="summary-line"><span>Server Subtotal</span><span class="mono-val">${escapeHtml(fmtNgn(data.subtotal_ngn))}</span></div>
+        <div class="summary-line"><span>Subtotal</span><span class="mono-val">${escapeHtml(fmtNgn(data.subtotal_ngn))}</span></div>
         ${data.discount_ngn > 0 ? `<div class="summary-line"><span>Promo Discount</span><span class="mono-val discount-val">-${escapeHtml(fmtNgn(data.discount_ngn))}</span></div>` : ''}
-        <div class="summary-line"><span>Server Delivery (${escapeHtml(STORE_CONFIG.deliveryLabels[data.delivery_zone] || data.delivery_zone)})</span><span class="mono-val">${data.delivery_ngn === 0 ? 'Complimentary' : escapeHtml(fmtNgn(data.delivery_ngn))}</span></div>
-        <div class="summary-line summary-total"><span>Server-Verified Total (NGN)</span><span class="mono-val">${escapeHtml(fmtNgn(data.total_ngn))}</span></div>
+        <div class="summary-line"><span>${escapeHtml(STORE_CONFIG.deliveryLabels[data.delivery_zone] || 'Delivery')}</span><span class="mono-val">${data.delivery_ngn === 0 ? 'Complimentary' : escapeHtml(fmtNgn(data.delivery_ngn))}</span></div>
+        <div class="summary-line summary-total"><span>Order Total (NGN)</span><span class="mono-val">${escapeHtml(fmtNgn(data.total_ngn))}</span></div>
       `;
 
       setPaymentBanner(null);
-      const serverMode = data.mode === 'live' ? 'LIVE' : data.mode === 'test' ? 'TEST MODE' : '';
-      serverConfirmText.textContent = `Reference ${data.reference} · Total to pay: ${fmtNgn(data.total_ngn)}${serverMode ? ` (${serverMode})` : ''}.`;
-      confirmOpenPaystackBtn.textContent = `Confirm & Pay ${fmtNgn(data.total_ngn)} on Paystack`;
+      serverConfirmText.textContent = `Order Ref: ${data.reference} · Total due: ${fmtNgn(data.total_ngn)}`;
+      confirmOpenPaystackBtn.textContent = `Continue to Paystack — ${fmtNgn(data.total_ngn)}`;
       serverConfirmBox.hidden = false;
       confirmOpenPaystackBtn.focus();
     } catch (err) {
-      setPaymentBanner('failed', 'Unable to Start Paystack', err.message || 'Server rejected order.');
+      setPaymentBanner('failed', 'Unable to Start Checkout', toCustomerMessage(err, 'checkout'));
     } finally {
       paystackCheckoutBtn.disabled = state.inventoryStatus !== 'ready' || state.cart.length === 0 || state.deliveryZone === 'international';
       paystackCheckoutBtn.textContent = 'Pay in NGN — Paystack';
@@ -1319,7 +1518,7 @@ if (confirmOpenPaystackBtn) {
       popup.resumeTransaction(data.access_code, {
         onSuccess: () => verifyPaystackTransaction(data.reference, false),
         onCancel: () => verifyPaystackTransaction(data.reference, true),
-        onError: (err) => setPaymentBanner('failed', 'Paystack Checkout Error', err?.message || 'Transaction could not complete.')
+        onError: (err) => setPaymentBanner('failed', 'Checkout Interrupted', toCustomerMessage(err, 'checkout'))
       });
     } else if (data.authorization_url && /^https:\/\//i.test(data.authorization_url)) {
       window.location.href = data.authorization_url;
@@ -1458,16 +1657,97 @@ newsletterForm.addEventListener('submit', async (e) => {
       }
     }
   } catch (err) {
-    newsletterStatus.textContent = err.message || 'Could not save subscription right now.';
+    newsletterStatus.textContent = toCustomerMessage(err, 'newsletter');
     newsletterStatus.className = 'newsletter-status is-error';
   }
 });
 
+// Digital Receipt Actions, Size Guide & Shipping Policy Modals
+if (printReceiptBtn) {
+  printReceiptBtn.addEventListener('click', () => window.print());
+}
+if (receiptDoneBtn) {
+  receiptDoneBtn.addEventListener('click', () => {
+    hideOrderReceipt();
+    closeBag();
+  });
+}
+
+function setSizeGuideTab(tab) {
+  const isSneakers = tab === 'sneakers';
+  if (sgTabClothing) {
+    sgTabClothing.classList.toggle('active', !isSneakers);
+    sgTabClothing.setAttribute('aria-selected', String(!isSneakers));
+  }
+  if (sgTabSneakers) {
+    sgTabSneakers.classList.toggle('active', isSneakers);
+    sgTabSneakers.setAttribute('aria-selected', String(isSneakers));
+  }
+  if (sgPanelClothing) sgPanelClothing.hidden = isSneakers;
+  if (sgPanelSneakers) sgPanelSneakers.hidden = !isSneakers;
+}
+
+function openSizeGuide() {
+  if (!sizeGuideModal) return;
+  const preferredTab =
+    !productModal.hidden && state.modalProduct?.category === 'sneakers'
+      ? 'sneakers'
+      : state.tab === 'sneakers'
+        ? 'sneakers'
+        : 'clothing';
+  setSizeGuideTab(preferredTab);
+  sizeGuideModal.hidden = false;
+  document.body.style.overflow = 'hidden';
+  if (sizeGuideCloseBtn) sizeGuideCloseBtn.focus();
+}
+
+function closeSizeGuide() {
+  if (!sizeGuideModal) return;
+  sizeGuideModal.hidden = true;
+  if (productModal.hidden && bagBackdrop.hidden) document.body.style.overflow = '';
+}
+
+function openShippingModal() {
+  if (!shippingModal) return;
+  shippingModal.hidden = false;
+  document.body.style.overflow = 'hidden';
+  if (shippingModalCloseBtn) shippingModalCloseBtn.focus();
+}
+
+function closeShippingModal() {
+  if (!shippingModal) return;
+  shippingModal.hidden = true;
+  if (productModal.hidden && bagBackdrop.hidden) document.body.style.overflow = '';
+}
+
+document.querySelectorAll('[data-open-size-guide]').forEach((btn) => {
+  btn.addEventListener('click', openSizeGuide);
+});
+document.querySelectorAll('[data-open-shipping-policy]').forEach((btn) => {
+  btn.addEventListener('click', openShippingModal);
+});
+if (sgTabClothing) sgTabClothing.addEventListener('click', () => setSizeGuideTab('clothing'));
+if (sgTabSneakers) sgTabSneakers.addEventListener('click', () => setSizeGuideTab('sneakers'));
+if (sizeGuideCloseBtn) sizeGuideCloseBtn.addEventListener('click', closeSizeGuide);
+if (sizeGuideModal) {
+  sizeGuideModal.addEventListener('click', (e) => {
+    if (e.target === sizeGuideModal) closeSizeGuide();
+  });
+}
+if (shippingModalCloseBtn) shippingModalCloseBtn.addEventListener('click', closeShippingModal);
+if (shippingModal) {
+  shippingModal.addEventListener('click', (e) => {
+    if (e.target === shippingModal) closeShippingModal();
+  });
+}
+
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
-    if (!productModal.hidden) closeProductDetail();
-    if (!bagBackdrop.hidden) closeBag();
-    if (!mobileDrawer.hidden) closeMobileDrawer();
+    if (sizeGuideModal && !sizeGuideModal.hidden) closeSizeGuide();
+    else if (shippingModal && !shippingModal.hidden) closeShippingModal();
+    else if (!productModal.hidden) closeProductDetail();
+    else if (!bagBackdrop.hidden) closeBag();
+    else if (!mobileDrawer.hidden) closeMobileDrawer();
   }
 });
 

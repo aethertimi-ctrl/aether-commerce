@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Page Not Found — AETHER WEARS</title>
+  <meta name="robots" content="noindex" />
+  <link rel="icon" type="image/png" href="./public/brand/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&family=Oswald:wght@500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./tokens.css" />
+  <style>
+    .notfound-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 28px;
+      background: var(--bone);
+      color: var(--noir);
+    }
+    .notfound-top, .notfound-foot {
+      max-width: var(--container);
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .notfound-top {
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--concrete);
+    }
+    .notfound-foot {
+      padding-top: 20px;
+      border-top: 1px solid var(--concrete);
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--pewter);
+    }
+    .notfound-wordmark { height: 17px; width: auto; object-fit: contain; }
+    .notfound-card {
+      max-width: 480px;
+      width: 100%;
+      margin: 48px auto;
+      padding: 44px 36px;
+      background: var(--surface);
+      border: 1px solid var(--noir);
+    }
+    .notfound-monogram { height: 30px; width: auto; margin-bottom: 22px; }
+    .notfound-card h1 {
+      font-family: var(--font-display);
+      font-size: clamp(2.1rem, 5vw, 3rem);
+      font-weight: 600;
+      line-height: 0.98;
+      text-transform: uppercase;
+      margin: 8px 0 12px;
+    }
+    .notfound-card p {
+      color: var(--pewter);
+      font-size: 0.9rem;
+      margin-bottom: 26px;
+    }
+    @media (max-width: 600px) {
+      .notfound-shell { padding: 16px; }
+      .notfound-card { padding: 32px 22px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="notfound-shell">
+    <header class="notfound-top">
+      <a href="./index.html" aria-label="AETHER WEARS Home">
+        <img src="./public/brand/aether-wears-logo-dark-web.png" alt="AETHER WEARS" class="notfound-wordmark" />
+      </a>
+      <span class="mono-tag">404</span>
+    </header>
+
+    <main>
+      <section class="notfound-card" aria-labelledby="nfTitle">
+        <img src="./public/brand/aw-monogram-dark-web.png" alt="AW" class="notfound-monogram" />
+        <span class="eyebrow">ERROR 404</span>
+        <h1 id="nfTitle">Page Not Found.</h1>
+        <p>The page or piece you requested has moved or is no longer available in the live archive.</p>
+        <a href="./index.html" class="btn btn-noir btn-full">Return to Archive &rarr;</a>
+      </section>
+    </main>
+
+    <footer class="notfound-foot">
+      <span>&copy; 2026 AETHER WEARS</span>
+      <span>CONTEMPORARY STREETWEAR &amp; FOOTWEAR</span>
+    </footer>
+  </div>
+</body>
+</html>

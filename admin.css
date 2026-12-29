@@ -328,6 +328,11 @@
   border-right: 1px solid var(--concrete);
   border-bottom: 1px solid var(--concrete);
 }
+.orders-pagination {
+  display: flex;
+  justify-content: center;
+  padding: 14px 0 4px;
+}
 .ledger-table {
   width: 100%;
   border-collapse: collapse;
@@ -435,7 +440,8 @@
 .three-col { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field-align-end { justify-content: flex-end; }
-.field label {
+.field label,
+.field .field-label {
   font-family: var(--font-mono);
   font-size: 0.62rem;
   letter-spacing: 0.12em;

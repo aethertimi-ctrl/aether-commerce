@@ -1,6 +1,6 @@
 // Supabase Edge Function: paystack-webhook
-// Verifies x-paystack-signature (HMAC-SHA512), updates the order FIRST,
-// checks all DB errors (returning 500 so Paystack retries on failure),
+// Verifies x-paystack-signature (HMAC-SHA512), enforces test/live domain isolation,
+// updates the order FIRST (checking all DB errors so Paystack retries on transient failure),
 // and records the event as processed ONLY after the order update succeeds.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -41,6 +41,13 @@ Deno.serve(async (req) => {
       return new Response('Webhook server not configured', { status: 500 });
     }
 
+    const isLiveKey = paystackSecret.startsWith('sk_live_');
+    const isTestKey = paystackSecret.startsWith('sk_test_');
+    if (!isLiveKey && !isTestKey) {
+      return new Response('Invalid secret key prefix', { status: 500 });
+    }
+    const activeEnv = isLiveKey ? 'live' : 'test';
+
     const rawBody = await req.text();
     const signature = req.headers.get('x-paystack-signature') || '';
     const expectedSig = await computeHmacSha512Hex(paystackSecret, rawBody);
@@ -54,6 +61,7 @@ Deno.serve(async (req) => {
     const data = payload.data || {};
     const reference: string = data.reference || '';
     const txId: string = data.id ? String(data.id) : 'none';
+    const eventDomain: string = String(data.domain || '').toLowerCase();
 
     if (!reference) {
       return new Response(JSON.stringify({ received: true, ignored: 'no reference' }), {
@@ -82,10 +90,10 @@ Deno.serve(async (req) => {
       });
     }
 
-    // 2. Fetch matching order (return 500 on DB error so Paystack retries)
+    // 2. Fetch matching order including environment (return 500 on DB error so Paystack retries)
     const { data: order, error: orderErr } = await supabase
       .from('orders')
-      .select('reference, amount_kobo, payment_status')
+      .select('reference, environment, amount_kobo, payment_status')
       .eq('reference', reference)
       .maybeSingle();
 
@@ -99,14 +107,24 @@ Deno.serve(async (req) => {
       });
     }
 
-    // 3. Apply authoritative status update FIRST and check for errors
+    // 3. Enforce strict test/live environment isolation between webhook payload, order, and active server key
+    const orderEnv = String(order.environment || 'test').toLowerCase();
+    if (orderEnv !== activeEnv || (eventDomain && eventDomain !== orderEnv)) {
+      return new Response(
+        JSON.stringify({ received: true, ignored: 'environment_mismatch', order_env: orderEnv, event_domain: eventDomain }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }
+
+    // 4. Apply authoritative status update FIRST and check for errors
     const now = new Date().toISOString();
     let nextStatus: 'paid' | 'failed' | 'abandoned' | null = null;
 
     if (eventType === 'charge.success') {
       const currencyOk = (data.currency || '').toUpperCase() === 'NGN';
       const amountOk = Number(data.amount) >= Number(order.amount_kobo);
-      nextStatus = currencyOk && amountOk ? 'paid' : 'failed';
+      const domainOk = eventDomain === orderEnv;
+      nextStatus = currencyOk && amountOk && domainOk ? 'paid' : 'failed';
     } else if (eventType === 'charge.failed') {
       nextStatus = 'failed';
     } else if (eventType === 'charge.abandoned') {
@@ -125,14 +143,15 @@ Deno.serve(async (req) => {
           verified_at: now,
           updated_at: now
         })
-        .eq('reference', reference);
+        .eq('reference', reference)
+        .neq('payment_status', 'paid');
 
       if (updateErr) {
         return new Response(JSON.stringify({ error: `Order update failed: ${updateErr.message}` }), { status: 500 });
       }
     }
 
-    // 4. Mark event processed ONLY AFTER order update succeeded
+    // 5. Mark event processed ONLY AFTER order update succeeded
     const { error: recordErr } = await supabase.from('paystack_webhook_events').insert({
       event_key: eventKey,
       event_type: eventType,

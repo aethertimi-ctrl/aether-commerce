@@ -1,7 +1,8 @@
 // Supabase Edge Function: paystack-initialize
 // Authoritative server-side pricing, inventory validation, country/zone validation,
-// and Paystack NGN initialization. Never trusts browser-supplied prices or totals.
-// Required Secrets: PAYSTACK_SECRET_KEY (sk_test_...), SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+// callback_url origin allowlisting, spoof-resistant rate limiting, and Paystack NGN initialization.
+// Required Secrets: PAYSTACK_SECRET_KEY (sk_test_... or sk_live_...), SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
+// Optional Secret: ALLOWED_STOREFRONT_ORIGINS (comma-separated origins, e.g. "https://aetherwears.com")
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -11,10 +12,12 @@ const corsHeaders = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS'
 };
 
+const DEFAULT_STOREFRONT_URL = 'https://aethertimi-ctrl.github.io/aether-commerce/';
+
 const AFRICAN_COUNTRIES_EXCL_NIGERIA = new Set([
   'algeria', 'angola', 'benin', 'botswana', 'burkina faso', 'burundi',
   'cabo verde', 'cape verde', 'cameroon', 'central african republic', 'chad',
-  'comoros', 'congo', 'democratic republic of the congo', 'cote d\'ivoire',
+  'comoros', 'congo', 'democratic republic of the congo', "cote d'ivoire",
   'ivory coast', 'djibouti', 'egypt', 'equatorial guinea', 'eritrea',
   'eswatini', 'ethiopia', 'gabon', 'gambia', 'ghana', 'guinea',
   'guinea-bissau', 'kenya', 'lesotho', 'liberia', 'libya', 'madagascar',
@@ -30,6 +33,8 @@ const PROMO_CODES: Record<string, number> = {
 
 const RATE_LIMIT_MAX_ATTEMPTS = 5;
 const RATE_LIMIT_WINDOW_SECONDS = 600; // 10 minutes
+const MAX_QTY_PER_LINE = 50;
+const MAX_QTY_LIMITED_DROP = 5;
 
 function jsonResponse(payload: unknown, status = 200, extraHeaders: Record<string, string> = {}) {
   return new Response(JSON.stringify(payload), {
@@ -38,13 +43,16 @@ function jsonResponse(payload: unknown, status = 200, extraHeaders: Record<strin
   });
 }
 
+// Prefer Cloudflare-injected cf-connecting-ip; if falling back to x-forwarded-for,
+// use the rightmost proxy-appended entry rather than client-spoofable leftmost entries.
 function getClientIp(req: Request): string {
   const cfIp = req.headers.get('cf-connecting-ip');
   if (cfIp && cfIp.trim()) return cfIp.trim();
   const xff = req.headers.get('x-forwarded-for');
-  if (xff && xff.trim()) return xff.split(',')[0].trim();
-  const realIp = req.headers.get('x-real-ip');
-  if (realIp && realIp.trim()) return realIp.trim();
+  if (xff && xff.trim()) {
+    const parts = xff.split(',').map((p) => p.trim()).filter(Boolean);
+    if (parts.length > 0) return parts[parts.length - 1];
+  }
   return 'unknown';
 }
 
@@ -54,6 +62,56 @@ function generateReference(isTest: boolean): string {
   const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('').toUpperCase();
   const envPrefix = isTest ? 'TEST' : 'LIVE';
   return `AWT-${envPrefix}-${Date.now()}-${hex}`;
+}
+
+async function computeAbandonToken(secret: string, reference: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(`aether-abandon:${reference}`));
+  return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+}
+
+function validateCallbackUrl(rawUrl: unknown, isTestMode: boolean): { ok: true; url: string } | { ok: false; error: string } {
+  if (rawUrl == null || String(rawUrl).trim() === '') {
+    return { ok: true, url: DEFAULT_STOREFRONT_URL };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(String(rawUrl).trim());
+  } catch {
+    return { ok: false, error: 'Invalid checkout callback URL.' };
+  }
+
+  const extraOrigins = (Deno.env.get('ALLOWED_STOREFRONT_ORIGINS') || '')
+    .split(',')
+    .map((s) => s.trim().replace(/\/+$/, '').toLowerCase())
+    .filter(Boolean);
+
+  const originLower = parsed.origin.toLowerCase();
+  const isLocalDev = isTestMode && (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1');
+
+  if (!isLocalDev && parsed.protocol !== 'https:') {
+    return { ok: false, error: 'Checkout callback URL must use HTTPS.' };
+  }
+
+  const isDefaultGithubPages =
+    originLower === 'https://aethertimi-ctrl.github.io' &&
+    (parsed.pathname === '/aether-commerce' || parsed.pathname.startsWith('/aether-commerce/'));
+
+  const isExtraAllowed = extraOrigins.includes(originLower);
+
+  if (!isDefaultGithubPages && !isExtraAllowed && !isLocalDev) {
+    return { ok: false, error: 'Checkout callback URL origin is not allowlisted.' };
+  }
+
+  parsed.hash = '';
+  return { ok: true, url: parsed.toString() };
 }
 
 function expectedZoneForCountry(countryRaw: string): 'local' | 'africa' | 'international' {
@@ -76,6 +134,13 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'Server payment credentials are not configured.' }, 500);
     }
 
+    const isTestMode = paystackSecret.startsWith('sk_test_');
+    const isLiveMode = paystackSecret.startsWith('sk_live_');
+    if (!isTestMode && !isLiveMode) {
+      return jsonResponse({ error: 'Invalid Paystack secret key prefix configured on server.' }, 500);
+    }
+    const currentEnv = isLiveMode ? 'live' : 'test';
+
     const body = await req.json();
     const {
       customer_name,
@@ -90,13 +155,19 @@ Deno.serve(async (req) => {
       callback_url
     } = body;
 
-    // 1. Validate required customer fields
-    const cleanName = String(customer_name || '').trim();
-    const cleanEmail = String(customer_email || '').trim().toLowerCase();
-    const cleanPhone = String(customer_phone || '').trim();
-    const cleanCountry = String(country || '').trim();
-    const cleanCity = String(city || '').trim();
-    const cleanAddress = String(address || '').trim();
+    // 1. Validate callback_url against strict storefront origin allowlist
+    const cbCheck = validateCallbackUrl(callback_url, isTestMode);
+    if (!cbCheck.ok) {
+      return jsonResponse({ error: cbCheck.error }, 400);
+    }
+
+    // 2. Validate required customer fields
+    const cleanName = String(customer_name || '').trim().slice(0, 140);
+    const cleanEmail = String(customer_email || '').trim().toLowerCase().slice(0, 200);
+    const cleanPhone = String(customer_phone || '').trim().slice(0, 40);
+    const cleanCountry = String(country || '').trim().slice(0, 80);
+    const cleanCity = String(city || '').trim().slice(0, 100);
+    const cleanAddress = String(address || '').trim().slice(0, 300);
 
     if (!cleanName || !cleanPhone || !cleanCountry || !cleanCity || !cleanAddress) {
       return jsonResponse({ error: 'Missing required customer or delivery details.' }, 400);
@@ -108,7 +179,7 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'Cart must contain between 1 and 50 line items.' }, 400);
     }
 
-    // 2. Validate country matches delivery zone & enforce International = WhatsApp only
+    // 3. Validate country matches delivery zone & enforce International = WhatsApp only
     const expectedZone = expectedZoneForCountry(cleanCountry);
     if (expectedZone === 'international' || delivery_zone === 'international') {
       return jsonResponse({
@@ -121,8 +192,8 @@ Deno.serve(async (req) => {
       }, 400);
     }
 
-    // 3. Validate each line item shape & positive integer quantity
-    const requestedItems: Array<{ id: string; size: string; color: string; qty: number }> = [];
+    // 4. Validate each line item & aggregate duplicate (id, size, color) rows so qty caps cannot be bypassed
+    const aggregatedMap = new Map<string, { id: string; size: string; color: string; qty: number }>();
     for (const raw of items) {
       const id = String(raw?.id || '').trim();
       const size = String(raw?.size || '').trim();
@@ -131,40 +202,28 @@ Deno.serve(async (req) => {
       if (!id || !size || !color) {
         return jsonResponse({ error: 'Each item must include id, size, and color.' }, 400);
       }
-      if (!Number.isInteger(qty) || qty <= 0 || qty > 50) {
+      if (!Number.isInteger(qty) || qty <= 0 || qty > MAX_QTY_PER_LINE) {
         return jsonResponse({ error: `Invalid quantity for product "${id}". Must be a positive whole number.` }, 400);
       }
-      requestedItems.push({ id, size, color, qty });
+      const key = `${id}::${size}::${color}`;
+      const existing = aggregatedMap.get(key);
+      const nextQty = (existing ? existing.qty : 0) + qty;
+      if (nextQty > MAX_QTY_PER_LINE) {
+        return jsonResponse({ error: `Invalid quantity for product "${id}" (maximum ${MAX_QTY_PER_LINE} units per piece).` }, 400);
+      }
+      aggregatedMap.set(key, { id, size, color, qty: nextQty });
+    }
+    const requestedItems = Array.from(aggregatedMap.values());
+
+    const cleanPromo = promo_code ? String(promo_code).trim().toUpperCase() : null;
+    if (cleanPromo && !(cleanPromo in PROMO_CODES)) {
+      return jsonResponse({ error: `Invalid promo code: ${cleanPromo}` }, 400);
     }
 
     const supabase = createClient(supabaseUrl, serviceRoleKey);
 
-    // 3b. Cross-instance rate limit (per IP and per email: 5 attempts / 10 minutes)
-    const clientIp = getClientIp(req);
-    const { data: rlData, error: rlErr } = await supabase.rpc('check_checkout_rate_limit', {
-      p_ip: clientIp,
-      p_email: cleanEmail,
-      p_max_attempts: RATE_LIMIT_MAX_ATTEMPTS,
-      p_window_seconds: RATE_LIMIT_WINDOW_SECONDS
-    });
-    if (rlErr) {
-      return jsonResponse({ error: `Rate limit check failed: ${rlErr.message}` }, 500);
-    }
-    const rlRow = Array.isArray(rlData) ? rlData[0] : rlData;
-    if (rlRow && rlRow.allowed === false) {
-      const retrySec = Number(rlRow.retry_after_seconds) || RATE_LIMIT_WINDOW_SECONDS;
-      const waitMins = Math.max(1, Math.ceil(retrySec / 60));
-      return jsonResponse(
-        {
-          error: `Too many checkout attempts. Please wait about ${waitMins} minute${waitMins === 1 ? '' : 's'} and try again.`,
-          retry_after_seconds: retrySec
-        },
-        429,
-        { 'Retry-After': String(retrySec) }
-      );
-    }
-
-    // 4. Load live products & store_settings from Supabase
+    // 5. Load live products & store_settings from Supabase BEFORE consuming email rate-limit quota
+    //    so invalid cart/promo spam cannot lock out a real buyer's email address.
     const uniqueIds = Array.from(new Set(requestedItems.map((i) => i.id)));
     const [prodRes, settingsRes] = await Promise.all([
       supabase.from('products').select('id, sku, name, price, availability, colors, available_sizes').in('id', uniqueIds),
@@ -189,7 +248,7 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'Invalid server exchange rate configuration.' }, 500);
     }
 
-    // 5. Authoritatively validate inventory & compute NGN totals on the server
+    // 6. Authoritatively validate inventory & compute NGN totals on the server
     let subtotalNgn = 0;
     const verifiedItems: Array<Record<string, unknown>> = [];
 
@@ -200,6 +259,9 @@ Deno.serve(async (req) => {
       }
       if (dbProd.availability === 'sold-out') {
         return jsonResponse({ error: `"${dbProd.name}" is currently sold out.` }, 400);
+      }
+      if (dbProd.availability === 'limited' && reqItem.qty > MAX_QTY_LIMITED_DROP) {
+        return jsonResponse({ error: `"${dbProd.name}" is a Limited Drop (maximum ${MAX_QTY_LIMITED_DROP} units per order).` }, 400);
       }
       const availSizes: string[] = Array.isArray(dbProd.available_sizes) ? dbProd.available_sizes : [];
       if (!availSizes.includes(reqItem.size)) {
@@ -231,14 +293,6 @@ Deno.serve(async (req) => {
       });
     }
 
-    const isTestMode = paystackSecret.startsWith('sk_test_');
-    const currentEnv = isTestMode ? 'test' : 'live';
-
-    const cleanPromo = promo_code ? String(promo_code).trim().toUpperCase() : null;
-    if (cleanPromo && !(cleanPromo in PROMO_CODES)) {
-      return jsonResponse({ error: `Invalid promo code: ${cleanPromo}` }, 400);
-    }
-
     // Enforce first-order-only rule for AETHER10 (case-insensitive email, same env, paid orders only)
     if (cleanPromo === 'AETHER10') {
       const { data: alreadyOrdered, error: promoErr } = await supabase.rpc('has_paid_order', {
@@ -256,6 +310,31 @@ Deno.serve(async (req) => {
       }
     }
 
+    // 7. Cross-instance rate limit (checked after cart & promo validation to prevent invalid-payload email lockout)
+    const clientIp = getClientIp(req);
+    const { data: rlData, error: rlErr } = await supabase.rpc('check_checkout_rate_limit', {
+      p_ip: clientIp,
+      p_email: cleanEmail,
+      p_max_attempts: RATE_LIMIT_MAX_ATTEMPTS,
+      p_window_seconds: RATE_LIMIT_WINDOW_SECONDS
+    });
+    if (rlErr) {
+      return jsonResponse({ error: `Rate limit check failed: ${rlErr.message}` }, 500);
+    }
+    const rlRow = Array.isArray(rlData) ? rlData[0] : rlData;
+    if (rlRow && rlRow.allowed === false) {
+      const retrySec = Number(rlRow.retry_after_seconds) || RATE_LIMIT_WINDOW_SECONDS;
+      const waitMins = Math.max(1, Math.ceil(retrySec / 60));
+      return jsonResponse(
+        {
+          error: `Too many checkout attempts. Please wait about ${waitMins} minute${waitMins === 1 ? '' : 's'} and try again.`,
+          retry_after_seconds: retrySec
+        },
+        429,
+        { 'Retry-After': String(retrySec) }
+      );
+    }
+
     const discountRate = cleanPromo ? PROMO_CODES[cleanPromo] : 0;
     const discountNgn = Math.round(subtotalNgn * discountRate);
     const discountedSubtotalNgn = Math.max(0, subtotalNgn - discountNgn);
@@ -271,9 +350,10 @@ Deno.serve(async (req) => {
     }
 
     const reference = generateReference(isTestMode);
+    const verifyToken = await computeAbandonToken(paystackSecret, reference);
     const amountKobo = totalNgn * 100;
 
-    // 6. Store pending order with strictly server-calculated values
+    // 8. Store pending order with strictly server-calculated values
     const { error: insertError } = await supabase.from('orders').insert({
       reference,
       environment: currentEnv,
@@ -299,14 +379,16 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: `Could not create pending order: ${insertError.message}` }, 500);
     }
 
-    // 7. Initialize Paystack transaction (NGN only)
+    // 9. Initialize Paystack transaction (NGN only, allowlisted callback_url)
     const paystackPayload: Record<string, unknown> = {
       email: cleanEmail,
       amount: amountKobo,
       currency: 'NGN',
       reference,
+      callback_url: cbCheck.url,
       metadata: {
         merchant: 'Aether Timi / AETHER WEARS',
+        environment: currentEnv,
         customer_name: cleanName,
         customer_phone: cleanPhone,
         delivery_zone: expectedZone,
@@ -314,9 +396,6 @@ Deno.serve(async (req) => {
         item_count: verifiedItems.length
       }
     };
-    if (callback_url && typeof callback_url === 'string' && /^https?:\/\//i.test(callback_url)) {
-      paystackPayload.callback_url = callback_url;
-    }
 
     const psRes = await fetch('https://api.paystack.co/transaction/initialize', {
       method: 'POST',
@@ -339,9 +418,10 @@ Deno.serve(async (req) => {
 
     return jsonResponse({
       reference,
+      verify_token: verifyToken,
       access_code: psData.data.access_code,
       authorization_url: psData.data.authorization_url,
-      mode: isTestMode ? 'test' : 'live',
+      mode: currentEnv,
       currency: 'NGN',
       subtotal_ngn: subtotalNgn,
       discount_ngn: discountNgn,

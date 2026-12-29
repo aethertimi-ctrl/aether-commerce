@@ -1,15 +1,16 @@
 /* ==========================================================================
    AETHER WEARS — Hardened Storefront Logic
-   - Zero XSS: strict HTML escaping, URL sanitization, textContent banners
+   - Zero XSS: strict HTML escaping, HTTPS URL sanitization, textContent banners
    - Live Supabase inventory only (no fake sample fallback on customer site)
    - Bag price & availability sync against live products
-   - Country-to-delivery-zone validation (Local=Nigeria, Africa, International=WhatsApp)
-   - Server-authoritative Paystack NGN checkout (mode shown from server) + server total preview
-   - Real Supabase newsletter_subscribers storage with duplicate handling
+   - Exact NGN integer math parity with paystack-initialize Edge Function
+   - Lazy-loaded Paystack inline script + signed verify_token abandonment guard
+   - Accessible focus trapping, focus restoration & WAI-ARIA keyboard tabs
    ========================================================================== */
 
 const STORE_CONFIG = {
   brandName: 'AETHER WEARS',
+  supportEmail: 'aethertimi@gmail.com',
   whatsappNumber: '2348139342375',
   whatsappDisplay: '08139342375',
   freeDeliveryThreshold: 250, // 0 = disabled
@@ -29,7 +30,7 @@ const STORE_CONFIG = {
     GBP: { symbol: '£', rate: 0.79 }
   },
   promoCodes: {
-    AETHER10: { rate: 0.1, label: '10% off first order' }
+    AETHER10: { rate: 0.1, label: '10% off first order (verified by email at checkout)' }
   }
 };
 
@@ -63,14 +64,48 @@ const REF_PATTERN = /^AWT-(TEST|LIVE)-\d{10,16}-[A-F0-9]{12}$/;
 const CART_STORAGE_KEY = 'aether_wears_cart_v2';
 const PROMO_STORAGE_KEY = 'aether_wears_promo_v1';
 const CURRENCY_STORAGE_KEY = 'aether_wears_currency_v1';
-
 const LAST_CHECKOUT_SNAPSHOT_KEY = 'aether_last_checkout_snapshot_v1';
+const VERIFY_TOKEN_STORAGE_KEY = 'aether_verify_token_v1';
+const MAX_QTY_REGULAR = 50;
+const MAX_QTY_LIMITED = 5;
+
+// Lazy-load Paystack v2 script only when bag/checkout is opened
+let paystackScriptPromise = null;
+function ensurePaystackScriptLoaded() {
+  if (typeof window.PaystackPop === 'function') return Promise.resolve(true);
+  if (paystackScriptPromise) return paystackScriptPromise;
+
+  paystackScriptPromise = new Promise((resolve) => {
+    const existing = document.querySelector('script[data-paystack-inline]');
+    if (existing) {
+      existing.addEventListener('load', () => resolve(typeof window.PaystackPop === 'function'), { once: true });
+      existing.addEventListener('error', () => resolve(false), { once: true });
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://js.paystack.co/v2/inline.js';
+    script.async = true;
+    script.dataset.paystackInline = '1';
+    const timer = setTimeout(() => resolve(false), 6000);
+    script.onload = () => {
+      clearTimeout(timer);
+      resolve(typeof window.PaystackPop === 'function');
+    };
+    script.onerror = () => {
+      clearTimeout(timer);
+      paystackScriptPromise = null;
+      resolve(false);
+    };
+    document.head.appendChild(script);
+  });
+
+  return paystackScriptPromise;
+}
 
 // Sanitize errors so raw server, SQL, HTTP, or browser network errors NEVER show to shoppers
 function toCustomerMessage(err, context = 'checkout') {
   const raw = String(err?.message || err || '').trim();
 
-  // Offline or browser fetch failure (e.g. iOS Safari "Load failed", Chrome "Failed to fetch")
   if (
     (typeof navigator !== 'undefined' && navigator.onLine === false) ||
     /^(load failed|failed to fetch|networkerror|network request failed|fetch failed|the internet connection appears to be offline)/i.test(raw)
@@ -80,9 +115,8 @@ function toCustomerMessage(err, context = 'checkout') {
       : 'Connection interrupted. Please check your internet connection and try again, or place your order via WhatsApp.';
   }
 
-  // Whitelisted intentional shopper-facing validation messages
   if (/first order only/i.test(raw)) {
-    return 'Promo code AETHER10 is valid on your first order only.';
+    return 'Promo code AETHER10 is valid on your first order only. It has been removed — please click Pay again to continue.';
   }
   if (/invalid promo code/i.test(raw)) {
     return 'That promo code is not valid.';
@@ -90,7 +124,7 @@ function toCustomerMessage(err, context = 'checkout') {
   if (/too many checkout attempts/i.test(raw)) {
     return raw;
   }
-  if (/is currently sold out|is unavailable for/i.test(raw)) {
+  if (/is currently sold out|is unavailable for|limited drop \(maximum|maximum 50 units/i.test(raw)) {
     return raw;
   }
   if (/missing required customer|valid email address|positive whole number|cart must contain|international orders/i.test(raw)) {
@@ -100,7 +134,6 @@ function toCustomerMessage(err, context = 'checkout') {
     return 'Selected delivery region does not match the chosen country.';
   }
 
-  // Everything else (500s, DB errors, permission errors, Paystack init internals) gets friendly retail copy
   if (context === 'verify') {
     return 'We could not confirm your payment status right now. Please check your email or message our WhatsApp Concierge with your order reference.';
   }
@@ -110,7 +143,7 @@ function toCustomerMessage(err, context = 'checkout') {
   return 'Online payment is temporarily unavailable. Please try again shortly or send your order via WhatsApp.';
 }
 
-// Security Helpers: Strict HTML Escaping & URL Sanitization
+// Security Helpers: Strict HTML Escaping & HTTPS/Relative URL Sanitization
 function escapeHtml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -120,14 +153,12 @@ function escapeHtml(value) {
     .replace(/'/g, '&#39;');
 }
 
-// Returns a RAW (unescaped) URL, or the fallback if the URL is not an allowed
-// scheme. Callers must escapeHtml() it exactly once when building HTML strings;
-// DOM property assignments (img.src = ...) use it directly.
+// Returns a RAW (unescaped) URL, or the fallback if the URL is not an allowed scheme.
+// Only ./relative, /root-relative (not //), and https:// are permitted to prevent mixed content & javascript: URIs.
 function sanitizeUrl(url, fallback = './public/brand/studio/aw01-obsidian.jpg') {
   const raw = String(url ?? '').trim();
   if (!raw) return fallback;
-  // Allowed: ./relative, /root-relative (not protocol-relative // or /\), https?://
-  if (/^\.\//.test(raw) || /^\/(?![\/\\])/.test(raw) || /^https?:\/\//i.test(raw)) {
+  if (/^\.\//.test(raw) || /^\/(?![\/\\])/.test(raw) || /^https:\/\//i.test(raw)) {
     return raw;
   }
   return fallback;
@@ -148,7 +179,6 @@ const state = {
   tab: 'all',
   subCategory: 'all',
   size: 'all',
-  priceRange: 'all',
   sort: 'featured',
   search: '',
   currency: loadStorage(CURRENCY_STORAGE_KEY, 'NGN'),
@@ -159,6 +189,9 @@ const state = {
   modalColor: null,
   modalSize: null,
   lastFocusedEl: null,
+  sizeGuideTriggerEl: null,
+  shippingTriggerEl: null,
+  legalTriggerEl: null,
   currentOrderRef: null,
   pendingPaystackSession: null
 };
@@ -194,7 +227,6 @@ function fmtNgn(ngnAmount) {
 
 // DOM Elements
 const currencySelect = document.getElementById('currencySelect');
-const lookbookStack = document.getElementById('lookbookStack');
 const productGrid = document.getElementById('productGrid');
 const emptyCatalogue = document.getElementById('emptyCatalogue');
 const emptyCatalogueMsg = document.getElementById('emptyCatalogueMsg');
@@ -206,12 +238,12 @@ const searchClearBtn = document.getElementById('searchClearBtn');
 const sortSelect = document.getElementById('sortSelect');
 const subCategorySelect = document.getElementById('subCategorySelect');
 const sizeFilterSelect = document.getElementById('sizeFilterSelect');
-const priceFilterSelect = document.getElementById('priceFilterSelect');
 const clearFiltersBtn = document.getElementById('clearFiltersBtn');
 const emptyResetBtn = document.getElementById('emptyResetBtn');
 const filterToggleBtn = document.getElementById('filterToggleBtn');
 const filterDrawer = document.getElementById('filterDrawer');
 const activeFilterCount = document.getElementById('activeFilterCount');
+const deptTabsEl = document.getElementById('deptTabs');
 
 const mobileMenuBtn = document.getElementById('mobileMenuBtn');
 const mobileDrawer = document.getElementById('mobileDrawer');
@@ -281,7 +313,6 @@ const paystackCheckoutBtn = document.getElementById('paystackCheckoutBtn');
 const reviewItemsList = document.getElementById('reviewItemsList');
 const reviewTotalsBlock = document.getElementById('reviewTotalsBlock');
 const whatsappCheckoutBtn = document.getElementById('whatsappCheckoutBtn');
-const copyOrderBtn = document.getElementById('copyOrderBtn');
 const backToBagBtn = document.getElementById('backToBagBtn');
 const closeFromReviewBtn = document.getElementById('closeFromReviewBtn');
 
@@ -291,7 +322,7 @@ const newsletterStatus = document.getElementById('newsletterStatus');
 const directWhatsappBtn = document.getElementById('directWhatsappBtn');
 const toastEl = document.getElementById('toast');
 
-// Digital Receipt, Size Guide & Shipping Modals
+// Digital Receipt, Size Guide, Shipping & Legal Modals
 const orderReceiptCard = document.getElementById('orderReceiptCard');
 const reviewCheckoutFlow = document.getElementById('reviewCheckoutFlow');
 const reviewFooterActions = document.getElementById('reviewFooterActions');
@@ -315,6 +346,9 @@ const sgPanelSneakers = document.getElementById('sgPanelSneakers');
 
 const shippingModal = document.getElementById('shippingModal');
 const shippingModalCloseBtn = document.getElementById('shippingModalCloseBtn');
+
+const legalModal = document.getElementById('legalModal');
+const legalModalCloseBtn = document.getElementById('legalModalCloseBtn');
 
 let toastTimer = null;
 function showToast(msg) {
@@ -381,7 +415,7 @@ function getAvailabilityLabel(avail) {
   return { text: 'In Stock', cls: 'in-stock' };
 }
 
-// Fully Escaped Product Card HTML
+// Fully Escaped Product Card HTML (with intrinsic width/height to prevent layout shift)
 function buildProductCardHTML(p) {
   const isSoldOut = p.availability === 'sold-out';
   const safeId = escapeHtml(p.id);
@@ -391,7 +425,7 @@ function buildProductCardHTML(p) {
   const safeImg1 = p.images[1] ? escapeHtml(sanitizeUrl(p.images[1])) : '';
   const badgeCls = p.badgeType === 'oxide' ? 'badge-oxide' : p.badgeType === 'stone' ? 'badge-stone' : '';
   const secondImg = safeImg1
-    ? `<img src="${safeImg1}" alt="" class="img-secondary" loading="lazy" aria-hidden="true" />`
+    ? `<img src="${safeImg1}" alt="" class="img-secondary" width="864" height="1152" loading="lazy" decoding="async" aria-hidden="true" />`
     : '';
 
   const sizeButtons = isSoldOut
@@ -419,7 +453,7 @@ function buildProductCardHTML(p) {
   return `
     <article class="product-card" data-product-id="${safeId}">
       <div class="product-media" data-open-detail="${safeId}">
-        <img src="${safeImg0}" alt="${safeName} — AETHER WEARS" loading="lazy" />
+        <img src="${safeImg0}" alt="${safeName} — AETHER WEARS" width="864" height="1152" loading="lazy" decoding="async" />
         ${secondImg}
         ${safeBadge ? `<span class="p-badge ${badgeCls}">${safeBadge}</span>` : ''}
         <div class="quick-size-bar">${sizeButtons}</div>
@@ -431,23 +465,6 @@ function buildProductCardHTML(p) {
       </div>
     </article>
   `;
-}
-
-function renderLookbookStack() {
-  if (!lookbookStack) return;
-  if (state.inventoryStatus !== 'ready' || !PRODUCTS.length) {
-    const msg =
-      state.inventoryStatus === 'loading'
-        ? 'Loading live collection...'
-        : state.inventoryStatus === 'error'
-        ? 'Live inventory unavailable right now.'
-        : 'New archive pieces dropping soon.';
-    lookbookStack.innerHTML = `<p class="muted-xs">${escapeHtml(msg)}</p>`;
-    return;
-  }
-  const featured = PRODUCTS.filter((p) => p.lookbook).slice(0, 3);
-  const displayList = featured.length ? featured : PRODUCTS.slice(0, 3);
-  lookbookStack.innerHTML = displayList.map(buildProductCardHTML).join('');
 }
 
 // Dynamic Filters & Sorting
@@ -486,7 +503,6 @@ function updateActiveFilterBadge() {
   let count = 0;
   if (state.subCategory !== 'all') count++;
   if (state.size !== 'all') count++;
-  if (state.priceRange !== 'all') count++;
   activeFilterCount.textContent = String(count);
   activeFilterCount.hidden = count === 0;
 }
@@ -494,17 +510,12 @@ function updateActiveFilterBadge() {
 function getFilteredProducts() {
   const list = PRODUCTS.filter((p) => {
     if (state.tab === 'sneakers' && p.category !== 'sneakers') return false;
-    if (state.tab === 'outerwear' && !p.edits.includes('outerwear')) return false;
+    if (state.tab === 'outerwear' && !p.edits.includes('outerwear') && p.subCategory !== 'Jackets') return false;
     if (state.tab === 'essentials' && !p.edits.includes('essentials')) return false;
-    if (state.tab === 'limited' && !p.edits.includes('limited')) return false;
+    if (state.tab === 'limited' && !p.edits.includes('limited') && p.availability !== 'limited') return false;
 
     if (state.subCategory !== 'all' && p.subCategory !== state.subCategory) return false;
     if (state.size !== 'all' && !p.availableSizes.includes(state.size)) return false;
-
-    if (state.priceRange !== 'all') {
-      const [min, max] = state.priceRange.split('-').map(Number);
-      if (p.price < min || p.price > max) return false;
-    }
 
     if (state.search.trim()) {
       const q = state.search.trim().toLowerCase();
@@ -570,33 +581,32 @@ function renderCatalogue() {
   productGrid.innerHTML = matches.map(buildProductCardHTML).join('');
 }
 
+function syncDeptTabsAria(activeTabKey) {
+  document.querySelectorAll('#deptTabs .dept-tab').forEach((b) => {
+    const active = b.dataset.tab === activeTabKey;
+    b.classList.toggle('active', active);
+    b.setAttribute('aria-selected', String(active));
+    b.setAttribute('tabindex', active ? '0' : '-1');
+  });
+}
+
 function resetAllFilters() {
   state.tab = 'all';
   state.subCategory = 'all';
   state.size = 'all';
-  state.priceRange = 'all';
   state.sort = 'featured';
   state.search = '';
 
   searchInput.value = '';
   sortSelect.value = 'featured';
-  if (priceFilterSelect) priceFilterSelect.value = 'all';
-  document.querySelectorAll('#deptTabs .dept-tab').forEach((b) => {
-    const active = b.dataset.tab === 'all';
-    b.classList.toggle('active', active);
-    b.setAttribute('aria-selected', String(active));
-  });
+  syncDeptTabsAria('all');
   syncFilterOptions();
   renderCatalogue();
 }
 
 function applyTab(tabKey, scrollToShop = false) {
   state.tab = tabKey;
-  document.querySelectorAll('#deptTabs .dept-tab').forEach((b) => {
-    const active = b.dataset.tab === tabKey;
-    b.classList.toggle('active', active);
-    b.setAttribute('aria-selected', String(active));
-  });
+  syncDeptTabsAria(tabKey);
   syncFilterOptions();
   renderCatalogue();
   if (scrollToShop) document.getElementById('shop').scrollIntoView({ behavior: 'smooth' });
@@ -622,7 +632,6 @@ function handleCardContainerClick(e) {
 }
 
 productGrid.addEventListener('click', handleCardContainerClick);
-if (lookbookStack) lookbookStack.addEventListener('click', handleCardContainerClick);
 
 searchToggleBtn.addEventListener('click', () => {
   const opening = searchRow.hidden;
@@ -648,9 +657,29 @@ document.querySelectorAll('#deptTabs .dept-tab').forEach((btn) => {
   btn.addEventListener('click', () => applyTab(btn.dataset.tab, false));
 });
 
+// WAI-ARIA Arrow-Key Navigation for Tablists
+function bindTablistKeyboard(tablistEl, onActivateTab) {
+  if (!tablistEl) return;
+  tablistEl.addEventListener('keydown', (e) => {
+    if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+    const tabs = Array.from(tablistEl.querySelectorAll('[role="tab"]'));
+    const idx = tabs.indexOf(document.activeElement);
+    if (idx === -1) return;
+    e.preventDefault();
+    let nextIdx = idx;
+    if (e.key === 'ArrowRight') nextIdx = (idx + 1) % tabs.length;
+    else if (e.key === 'ArrowLeft') nextIdx = (idx - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') nextIdx = 0;
+    else if (e.key === 'End') nextIdx = tabs.length - 1;
+    tabs[nextIdx].focus();
+    onActivateTab(tabs[nextIdx]);
+  });
+}
+
+bindTablistKeyboard(deptTabsEl, (tabBtn) => applyTab(tabBtn.dataset.tab, false));
+
 subCategorySelect.addEventListener('change', (e) => { state.subCategory = e.target.value; renderCatalogue(); });
 sizeFilterSelect.addEventListener('change', (e) => { state.size = e.target.value; renderCatalogue(); });
-if (priceFilterSelect) priceFilterSelect.addEventListener('change', (e) => { state.priceRange = e.target.value; renderCatalogue(); });
 sortSelect.addEventListener('change', (e) => { state.sort = e.target.value; renderCatalogue(); });
 searchInput.addEventListener('input', (e) => { state.search = e.target.value; renderCatalogue(); });
 
@@ -668,17 +697,6 @@ document.querySelectorAll('[data-nav-action]').forEach((el) => {
     const act = el.dataset.navAction;
     if (act === 'all') resetAllFilters();
     else applyTab(act, true);
-  });
-});
-
-const pillarItems = document.querySelectorAll('.pillar-item');
-pillarItems.forEach((item) => {
-  item.addEventListener('mouseenter', () => {
-    pillarItems.forEach((p) => p.classList.toggle('active', p === item));
-  });
-  item.addEventListener('click', () => {
-    pillarItems.forEach((p) => p.classList.toggle('active', p === item));
-    applyTab(item.dataset.pillarAction, true);
   });
 });
 
@@ -747,6 +765,7 @@ function openProductDetail(productId) {
   modalCategory.textContent = `${product.sku} · ${product.subCategory}`;
   modalStockStatus.textContent = avail.text;
   modalStockStatus.className = `stock-pill avail-dot ${avail.cls}`;
+
   modalTitle.textContent = product.name;
   modalPrice.textContent = fmt(product.price);
   modalDesc.textContent = product.desc;
@@ -795,7 +814,9 @@ function openProductDetail(productId) {
 
 function closeProductDetail() {
   productModal.hidden = true;
-  document.body.style.overflow = '';
+  if (bagBackdrop.hidden && (!sizeGuideModal || sizeGuideModal.hidden) && (!shippingModal || shippingModal.hidden) && (!legalModal || legalModal.hidden)) {
+    document.body.style.overflow = '';
+  }
   if (state.lastFocusedEl) state.lastFocusedEl.focus();
 }
 
@@ -841,7 +862,11 @@ modalAddBtn.addEventListener('click', () => {
 modalCloseBtn.addEventListener('click', closeProductDetail);
 productModal.addEventListener('click', (e) => { if (e.target === productModal) closeProductDetail(); });
 
-// Reconcile Saved Bag Against Live Products (Refresh Prices + Drop Unavailable)
+function maxAllowedQtyForProduct(product) {
+  return product && product.availability === 'limited' ? MAX_QTY_LIMITED : MAX_QTY_REGULAR;
+}
+
+// Reconcile Saved Bag Against Live Products (Refresh Prices + Drop Unavailable + Sanitize Image URLs)
 function reconcileCartWithLiveProducts() {
   if (!state.cart.length) return;
   const prodMap = new Map(PRODUCTS.map((p) => [p.id, p]));
@@ -864,6 +889,8 @@ function reconcileCartWithLiveProducts() {
       priceUpdated = true;
     }
 
+    const cappedQty = Math.min(item.qty, maxAllowedQtyForProduct(live));
+
     nextCart.push({
       key: `${live.id}__${item.size}__${item.color}`,
       id: live.id,
@@ -871,8 +898,9 @@ function reconcileCartWithLiveProducts() {
       size: item.size,
       color: item.color,
       unitPrice: Number(live.price),
-      image: live.images[0] || './public/brand/studio/aw01-obsidian.jpg',
-      qty: item.qty
+      availability: live.availability,
+      image: sanitizeUrl(live.images[0]),
+      qty: cappedQty
     });
   }
 
@@ -889,12 +917,20 @@ function reconcileCartWithLiveProducts() {
   }
 }
 
-// Shopping Bag, Promo Codes & Server-Verified Order Review
+// Shopping Bag, Promo Codes & Server-Parity Totals
 function addToCart(product, size, color, qty) {
   const variantKey = `${product.id}__${size}__${color}`;
+  const maxQty = maxAllowedQtyForProduct(product);
   const existing = state.cart.find((item) => item.key === variantKey);
-  if (existing) existing.qty += qty;
-  else {
+  if (existing) {
+    if (existing.qty + qty > maxQty) {
+      existing.qty = maxQty;
+      showToast(`Maximum ${maxQty} units allowed per order for ${product.name}.`);
+    } else {
+      existing.qty += qty;
+      showToast(`Added ${product.name} (${size}) to bag.`);
+    }
+  } else {
     state.cart.push({
       key: variantKey,
       id: product.id,
@@ -902,19 +938,26 @@ function addToCart(product, size, color, qty) {
       size,
       color,
       unitPrice: Number(product.price),
-      image: product.images[0],
-      qty
+      availability: product.availability,
+      image: sanitizeUrl(product.images[0]),
+      qty: Math.min(qty, maxQty)
     });
+    showToast(`Added ${product.name} (${size}) to bag.`);
   }
   clearServerConfirm();
   saveStorage(CART_STORAGE_KEY, state.cart);
   renderCart();
-  showToast(`Added ${product.name} (${size}) to bag.`);
 }
 
 function updateCartQty(key, delta) {
   const item = state.cart.find((i) => i.key === key);
   if (!item) return;
+  const liveProd = PRODUCTS.find((p) => p.id === item.id);
+  const maxQty = maxAllowedQtyForProduct(liveProd || item);
+  if (delta > 0 && item.qty + delta > maxQty) {
+    showToast(`Maximum ${maxQty} units allowed per order for this piece.`);
+    return;
+  }
   item.qty += delta;
   if (item.qty <= 0) state.cart = state.cart.filter((i) => i.key !== key);
   clearServerConfirm();
@@ -929,39 +972,114 @@ function removeCartItem(key) {
   renderCart();
 }
 
-function calculateTotals() {
-  const totalQty = state.cart.reduce((sum, i) => sum + i.qty, 0);
-  const subtotal = state.cart.reduce((sum, i) => sum + i.unitPrice * i.qty, 0);
+// Exact Server-Parity NGN Integer Math (matches supabase/functions/paystack-initialize/index.ts 1:1)
+function calculateNgnTotals() {
+  const rateNgn = Number(STORE_CONFIG.currencies.NGN.rate) || 1600;
+  let totalQty = 0;
+  let subtotalNgn = 0;
+  for (const item of state.cart) {
+    const unitPriceNgn = Math.round(Number(item.unitPrice) * rateNgn);
+    subtotalNgn += unitPriceNgn * item.qty;
+    totalQty += item.qty;
+  }
   const promoObj = state.promoCode ? STORE_CONFIG.promoCodes[state.promoCode] : null;
-  const discount = promoObj ? Math.round(subtotal * promoObj.rate) : 0;
-  const discountedSubtotal = Math.max(0, subtotal - discount);
-  const threshold = Number(STORE_CONFIG.freeDeliveryThreshold) || 0;
-  const freeDelivery = subtotal === 0 || (threshold > 0 && discountedSubtotal >= threshold);
-  const zoneFee = Number(STORE_CONFIG.deliveryFees[state.deliveryZone] ?? STORE_CONFIG.deliveryFees.local) || 0;
-  const delivery = subtotal === 0 ? 0 : freeDelivery ? 0 : zoneFee;
-  const total = discountedSubtotal + delivery;
-  return { totalQty, subtotal, discount, freeDelivery, delivery, total };
+  const discountNgn = promoObj ? Math.round(subtotalNgn * promoObj.rate) : 0;
+  const discountedSubtotalNgn = Math.max(0, subtotalNgn - discountNgn);
+
+  const thresholdUsd = Number(STORE_CONFIG.freeDeliveryThreshold) || 0;
+  const freeThresholdNgn = thresholdUsd > 0 ? Math.round(thresholdUsd * rateNgn) : 0;
+  const freeDelivery = subtotalNgn === 0 || (freeThresholdNgn > 0 && discountedSubtotalNgn >= freeThresholdNgn);
+  const zoneFeeUsd = Number(STORE_CONFIG.deliveryFees[state.deliveryZone] ?? STORE_CONFIG.deliveryFees.local) || 0;
+  const deliveryNgn = subtotalNgn === 0 || freeDelivery ? 0 : Math.round(zoneFeeUsd * rateNgn);
+  const totalNgn = discountedSubtotalNgn + deliveryNgn;
+
+  return {
+    totalQty,
+    rateNgn,
+    subtotalNgn,
+    discountNgn,
+    discountedSubtotalNgn,
+    freeThresholdNgn,
+    freeDelivery,
+    deliveryNgn,
+    totalNgn
+  };
+}
+
+// Display-currency totals (uses exact NGN integer math when NGN is selected; converted display for USD/GBP browsing)
+function calculateDisplayTotals() {
+  if (state.currency === 'NGN') {
+    const ngn = calculateNgnTotals();
+    return {
+      isNgn: true,
+      totalQty: ngn.totalQty,
+      subtotalStr: fmtNgn(ngn.subtotalNgn),
+      discountAmount: ngn.discountNgn,
+      discountStr: fmtNgn(ngn.discountNgn),
+      freeDelivery: ngn.freeDelivery,
+      deliveryStr: ngn.subtotalNgn === 0 ? fmtNgn(0) : ngn.freeDelivery ? 'Complimentary' : fmtNgn(ngn.deliveryNgn),
+      totalStr: fmtNgn(ngn.totalNgn),
+      thresholdVal: ngn.freeThresholdNgn,
+      thresholdStr: fmtNgn(ngn.freeThresholdNgn),
+      remainingStr: fmtNgn(Math.max(0, ngn.freeThresholdNgn - ngn.discountedSubtotalNgn)),
+      progressPct: ngn.freeThresholdNgn > 0 ? Math.min(100, Math.round((ngn.discountedSubtotalNgn / ngn.freeThresholdNgn) * 100)) : 0,
+      lineTotalStr: (item) => fmtNgn(Math.round(Number(item.unitPrice) * ngn.rateNgn) * item.qty)
+    };
+  }
+
+  const cur = STORE_CONFIG.currencies[state.currency] || STORE_CONFIG.currencies.USD;
+  let totalQty = 0;
+  let subtotalConv = 0;
+  for (const item of state.cart) {
+    const unitConv = Math.round(Number(item.unitPrice) * cur.rate);
+    subtotalConv += unitConv * item.qty;
+    totalQty += item.qty;
+  }
+  const promoObj = state.promoCode ? STORE_CONFIG.promoCodes[state.promoCode] : null;
+  const discountConv = promoObj ? Math.round(subtotalConv * promoObj.rate) : 0;
+  const discountedConv = Math.max(0, subtotalConv - discountConv);
+  const thresholdUsd = Number(STORE_CONFIG.freeDeliveryThreshold) || 0;
+  const thresholdConv = thresholdUsd > 0 ? Math.round(thresholdUsd * cur.rate) : 0;
+  const freeDelivery = subtotalConv === 0 || (thresholdConv > 0 && discountedConv >= thresholdConv);
+  const zoneFeeUsd = Number(STORE_CONFIG.deliveryFees[state.deliveryZone] ?? STORE_CONFIG.deliveryFees.local) || 0;
+  const deliveryConv = subtotalConv === 0 || freeDelivery ? 0 : Math.round(zoneFeeUsd * cur.rate);
+  const totalConv = discountedConv + deliveryConv;
+  const f = (n) => `${cur.symbol}${Math.round(n).toLocaleString()}`;
+
+  return {
+    isNgn: false,
+    totalQty,
+    subtotalStr: f(subtotalConv),
+    discountAmount: discountConv,
+    discountStr: f(discountConv),
+    freeDelivery,
+    deliveryStr: subtotalConv === 0 ? f(0) : freeDelivery ? 'Complimentary' : f(deliveryConv),
+    totalStr: f(totalConv),
+    thresholdVal: thresholdConv,
+    thresholdStr: f(thresholdConv),
+    remainingStr: f(Math.max(0, thresholdConv - discountedConv)),
+    progressPct: thresholdConv > 0 ? Math.min(100, Math.round((discountedConv / thresholdConv) * 100)) : 0,
+    lineTotalStr: (item) => f(Math.round(Number(item.unitPrice) * cur.rate) * item.qty)
+  };
 }
 
 function renderCart() {
-  const { totalQty, subtotal, discount, freeDelivery, delivery, total } = calculateTotals();
-  const threshold = Number(STORE_CONFIG.freeDeliveryThreshold) || 0;
+  const disp = calculateDisplayTotals();
 
-  bagCount.textContent = String(totalQty);
-  bagHeaderCount.textContent = `${totalQty} ${totalQty === 1 ? 'item' : 'items'}`;
+  bagCount.textContent = String(disp.totalQty);
+  bagHeaderCount.textContent = `${disp.totalQty} ${disp.totalQty === 1 ? 'item' : 'items'}`;
 
-  if (threshold <= 0) {
+  if (disp.thresholdVal <= 0) {
     deliveryFill.style.width = '0%';
     deliveryNote.textContent = 'Standard courier rates apply at checkout.';
   } else {
-    const progress = Math.min(100, Math.round(((subtotal - discount) / threshold) * 100));
-    deliveryFill.style.width = `${Math.max(0, progress)}%`;
-    if (subtotal === 0) {
-      deliveryNote.textContent = `Complimentary express delivery over ${fmt(threshold)}.`;
-    } else if (freeDelivery) {
+    deliveryFill.style.width = `${Math.max(0, disp.progressPct)}%`;
+    if (disp.totalQty === 0) {
+      deliveryNote.textContent = `Complimentary express delivery over ${disp.thresholdStr}.`;
+    } else if (disp.freeDelivery) {
       deliveryNote.textContent = 'Complimentary express delivery unlocked.';
     } else {
-      deliveryNote.textContent = `Add ${fmt(threshold - (subtotal - discount))} more for complimentary delivery.`;
+      deliveryNote.textContent = `Add ${disp.remainingStr} more for complimentary delivery.`;
     }
   }
 
@@ -981,11 +1099,11 @@ function renderCart() {
         const safeName = escapeHtml(item.name);
         return `
           <div class="bag-item">
-            <img src="${escapeHtml(sanitizeUrl(item.image))}" alt="${safeName}" />
+            <img src="${escapeHtml(sanitizeUrl(item.image))}" alt="${safeName}" width="80" height="100" />
             <div>
               <div class="bag-item-top">
                 <span>${safeName}</span>
-                <strong class="mono-val">${escapeHtml(fmt(item.unitPrice * item.qty))}</strong>
+                <strong class="mono-val">${escapeHtml(disp.lineTotalStr(item))}</strong>
               </div>
               <p class="bag-item-variant">${escapeHtml(item.size)} &middot; ${escapeHtml(item.color)}</p>
               <div class="bag-item-controls">
@@ -1003,16 +1121,16 @@ function renderCart() {
       .join('');
   }
 
-  summarySubtotal.textContent = fmt(subtotal);
-  if (discount > 0 && state.promoCode) {
+  summarySubtotal.textContent = disp.subtotalStr;
+  if (disp.discountAmount > 0 && state.promoCode) {
     summaryDiscountRow.hidden = false;
-    appliedPromoLabel.textContent = state.promoCode;
-    summaryDiscount.textContent = `-${fmt(discount)}`;
+    appliedPromoLabel.textContent = `${state.promoCode} · 1st order`;
+    summaryDiscount.textContent = `-${disp.discountStr}`;
   } else {
     summaryDiscountRow.hidden = true;
   }
-  summaryDelivery.textContent = subtotal === 0 ? fmt(0) : freeDelivery ? 'Complimentary' : fmt(delivery);
-  summaryTotal.textContent = fmt(total);
+  summaryDelivery.textContent = disp.deliveryStr;
+  summaryTotal.textContent = disp.totalStr;
   reviewOrderBtn.disabled = state.cart.length === 0;
 }
 
@@ -1021,15 +1139,20 @@ function showBagView(mode) {
   bagCartView.hidden = isReview;
   bagReviewView.hidden = !isReview;
   bagDrawerTitle.textContent = isReview ? 'Order Review' : 'Shopping Bag';
-  if (isReview) renderOrderReview();
+  if (isReview) {
+    ensurePaystackScriptLoaded();
+    renderOrderReview();
+  }
 }
 
 function syncDeliveryZoneOptionLabels() {
   if (!deliveryZoneSelect) return;
+  const rateNgn = Number(STORE_CONFIG.currencies.NGN.rate) || 1600;
   Array.from(deliveryZoneSelect.options).forEach((opt) => {
     const key = opt.value;
-    const fee = STORE_CONFIG.deliveryFees[key] ?? 0;
-    opt.textContent = `${STORE_CONFIG.deliveryLabels[key]} — ${fmt(fee)}`;
+    const feeUsd = Number(STORE_CONFIG.deliveryFees[key] ?? 0);
+    const feeNgn = Math.round(feeUsd * rateNgn);
+    opt.textContent = `${STORE_CONFIG.deliveryLabels[key]} — ${fmtNgn(feeNgn)}`;
   });
 }
 
@@ -1107,28 +1230,30 @@ function showOrderReceipt(data, snapshot) {
 
 function renderOrderReview() {
   syncDeliveryZoneOptionLabels();
-  const { totalQty, subtotal, discount, freeDelivery, delivery, total } = calculateTotals();
+  const ngn = calculateNgnTotals();
   reviewOrderRef.textContent = state.currentOrderRef || 'Pending';
 
   reviewItemsList.innerHTML = state.cart
-    .map(
-      (item) => `
+    .map((item) => {
+      const unitNgn = Math.round(Number(item.unitPrice) * ngn.rateNgn);
+      const lineNgn = unitNgn * item.qty;
+      return `
       <div class="review-line">
         <div>
           <strong>${escapeHtml(item.qty)}&times; ${escapeHtml(item.name)}</strong>
           <p class="review-line-meta">${escapeHtml(item.size)} &middot; ${escapeHtml(item.color)}</p>
         </div>
-        <span class="mono-val">${escapeHtml(fmt(item.unitPrice * item.qty, 'NGN'))}</span>
+        <span class="mono-val">${escapeHtml(fmtNgn(lineNgn))}</span>
       </div>
-    `
-    )
+    `;
+    })
     .join('');
 
   reviewTotalsBlock.innerHTML = `
-    <div class="summary-line"><span>Items (${escapeHtml(totalQty)})</span><span class="mono-val">${escapeHtml(fmt(subtotal, 'NGN'))}</span></div>
-    ${discount > 0 ? `<div class="summary-line"><span>Promo (${escapeHtml(state.promoCode)})</span><span class="mono-val discount-val">-${escapeHtml(fmt(discount, 'NGN'))}</span></div>` : ''}
-    <div class="summary-line"><span>${escapeHtml(STORE_CONFIG.deliveryLabels[state.deliveryZone])}</span><span class="mono-val">${freeDelivery ? 'Complimentary' : escapeHtml(fmt(delivery, 'NGN'))}</span></div>
-    <div class="summary-line summary-total"><span>Order Total (NGN)</span><span class="mono-val">${escapeHtml(fmt(total, 'NGN'))}</span></div>
+    <div class="summary-line"><span>Items (${escapeHtml(ngn.totalQty)})</span><span class="mono-val">${escapeHtml(fmtNgn(ngn.subtotalNgn))}</span></div>
+    ${ngn.discountNgn > 0 ? `<div class="summary-line"><span>Promo (${escapeHtml(state.promoCode)} &middot; 1st order)</span><span class="mono-val discount-val">-${escapeHtml(fmtNgn(ngn.discountNgn))}</span></div>` : ''}
+    <div class="summary-line"><span>${escapeHtml(STORE_CONFIG.deliveryLabels[state.deliveryZone])}</span><span class="mono-val">${ngn.freeDelivery ? 'Complimentary' : escapeHtml(fmtNgn(ngn.deliveryNgn))}</span></div>
+    <div class="summary-line summary-total"><span>Order Total (NGN)</span><span class="mono-val">${escapeHtml(fmtNgn(ngn.totalNgn))}</span></div>
   `;
 
   const liveReady = state.inventoryStatus === 'ready' && PRODUCTS.length > 0;
@@ -1168,7 +1293,6 @@ if (currencySelect) {
   currencySelect.addEventListener('change', (e) => {
     state.currency = e.target.value;
     saveStorage(CURRENCY_STORAGE_KEY, state.currency);
-    renderLookbookStack();
     renderCatalogue();
     renderCart();
     if (!bagReviewView.hidden) renderOrderReview();
@@ -1177,7 +1301,8 @@ if (currencySelect) {
 }
 
 function openBag() {
-  state.lastFocusedEl = document.activeElement;
+  if (bagBackdrop.hidden) state.lastFocusedEl = document.activeElement;
+  ensurePaystackScriptLoaded();
   showBagView('cart');
   bagBackdrop.hidden = false;
   document.body.style.overflow = 'hidden';
@@ -1186,7 +1311,9 @@ function openBag() {
 
 function closeBag() {
   bagBackdrop.hidden = true;
-  document.body.style.overflow = '';
+  if (productModal.hidden && (!sizeGuideModal || sizeGuideModal.hidden) && (!shippingModal || shippingModal.hidden) && (!legalModal || legalModal.hidden)) {
+    document.body.style.overflow = '';
+  }
   if (state.lastFocusedEl) state.lastFocusedEl.focus();
 }
 
@@ -1312,6 +1439,19 @@ function setPaymentBanner(status, titleText, detailText = '') {
   paymentStatusBanner.hidden = false;
 }
 
+function getSavedVerifyToken(reference) {
+  if (state.pendingPaystackSession?.reference === reference && state.pendingPaystackSession?.verify_token) {
+    return state.pendingPaystackSession.verify_token;
+  }
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(VERIFY_TOKEN_STORAGE_KEY));
+    if (saved && saved.reference === reference && saved.verifyToken) return saved.verifyToken;
+  } catch {
+    // ignore
+  }
+  return undefined;
+}
+
 async function verifyPaystackTransaction(reference, clientAbandoned = false) {
   const cfg = window.AETHER_SUPABASE;
   if (!cfg || !cfg.functionsUrl) return;
@@ -1324,13 +1464,18 @@ async function verifyPaystackTransaction(reference, clientAbandoned = false) {
   setPaymentBanner('pending', 'Confirming Payment...', 'Checking your payment status.');
 
   try {
+    const verifyToken = clientAbandoned ? getSavedVerifyToken(reference) : undefined;
     const res = await fetch(`${cfg.functionsUrl}/paystack-verify`, {
       method: 'POST',
       headers: {
         apikey: cfg.publishableKey,
         'Content-Type': 'application/json'
       },
-      body: JSON.stringify({ reference, client_abandoned: clientAbandoned })
+      body: JSON.stringify({
+        reference,
+        client_abandoned: clientAbandoned,
+        verify_token: verifyToken
+      })
     });
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || 'Verification unavailable');
@@ -1344,6 +1489,7 @@ async function verifyPaystackTransaction(reference, clientAbandoned = false) {
         // ignore
       }
       if (!snapshot && state.cart.length) {
+        const rateNgn = Number(STORE_CONFIG.currencies.NGN.rate) || 1600;
         snapshot = {
           reference: data.reference,
           customerName: custName.value.trim(),
@@ -1355,7 +1501,7 @@ async function verifyPaystackTransaction(reference, clientAbandoned = false) {
             size: c.size,
             color: c.color,
             qty: c.qty,
-            lineTotalNgn: Math.round(c.unitPrice * STORE_CONFIG.currencies.NGN.rate) * c.qty
+            lineTotalNgn: Math.round(c.unitPrice * rateNgn) * c.qty
           }))
         };
       }
@@ -1367,7 +1513,12 @@ async function verifyPaystackTransaction(reference, clientAbandoned = false) {
       clearServerConfirm();
       saveStorage(CART_STORAGE_KEY, []);
       saveStorage(PROMO_STORAGE_KEY, null);
-      try { sessionStorage.removeItem(LAST_CHECKOUT_SNAPSHOT_KEY); } catch { /* ignore */ }
+      try {
+        sessionStorage.removeItem(LAST_CHECKOUT_SNAPSHOT_KEY);
+        sessionStorage.removeItem(VERIFY_TOKEN_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
       renderCart();
       if (paystackCheckoutBtn) paystackCheckoutBtn.disabled = true;
       showOrderReceipt(data, snapshot);
@@ -1412,6 +1563,8 @@ if (paystackCheckoutBtn) {
       return;
     }
 
+    ensurePaystackScriptLoaded();
+
     // Send ONLY product id, size, color, qty, delivery zone, promo code & customer details (NO prices/totals!)
     const payload = {
       customer_name: custName.value.trim(),
@@ -1447,6 +1600,14 @@ if (paystackCheckoutBtn) {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok || !data.access_code) {
+        // Automatically clear ineligible first-order promo so returning buyers can continue immediately
+        if (state.promoCode && /first order only/i.test(String(data.error || ''))) {
+          state.promoCode = null;
+          saveStorage(PROMO_STORAGE_KEY, null);
+          promoFeedback.textContent = '';
+          renderCart();
+          renderOrderReview();
+        }
         throw new Error(data.error || 'Checkout unavailable');
       }
 
@@ -1455,6 +1616,12 @@ if (paystackCheckoutBtn) {
       reviewOrderRef.textContent = data.reference;
 
       try {
+        if (data.verify_token) {
+          sessionStorage.setItem(
+            VERIFY_TOKEN_STORAGE_KEY,
+            JSON.stringify({ reference: data.reference, verifyToken: data.verify_token })
+          );
+        }
         sessionStorage.setItem(
           LAST_CHECKOUT_SNAPSHOT_KEY,
           JSON.stringify({
@@ -1484,7 +1651,7 @@ if (paystackCheckoutBtn) {
         // ignore storage quota errors
       }
 
-      // Display authoritative NGN totals in clean retail language before opening Paystack
+      // Display authoritative NGN totals before opening Paystack
       reviewTotalsBlock.innerHTML = `
         <div class="summary-line"><span>Subtotal</span><span class="mono-val">${escapeHtml(fmtNgn(data.subtotal_ngn))}</span></div>
         ${data.discount_ngn > 0 ? `<div class="summary-line"><span>Promo Discount</span><span class="mono-val discount-val">-${escapeHtml(fmtNgn(data.discount_ngn))}</span></div>` : ''}
@@ -1493,7 +1660,8 @@ if (paystackCheckoutBtn) {
       `;
 
       setPaymentBanner(null);
-      serverConfirmText.textContent = `Order Ref: ${data.reference} · Total due: ${fmtNgn(data.total_ngn)}`;
+      const modeSuffix = data.mode === 'test' ? ' · Test Mode' : '';
+      serverConfirmText.textContent = `Order Ref: ${data.reference} · Total due: ${fmtNgn(data.total_ngn)}${modeSuffix}`;
       confirmOpenPaystackBtn.textContent = `Continue to Paystack — ${fmtNgn(data.total_ngn)}`;
       serverConfirmBox.hidden = false;
       confirmOpenPaystackBtn.focus();
@@ -1508,10 +1676,12 @@ if (paystackCheckoutBtn) {
 
 // Step 2: Buyer confirms the server-calculated total, THEN Paystack opens
 if (confirmOpenPaystackBtn) {
-  confirmOpenPaystackBtn.addEventListener('click', () => {
+  confirmOpenPaystackBtn.addEventListener('click', async () => {
     const data = state.pendingPaystackSession;
     if (!data || !data.access_code) return;
     serverConfirmBox.hidden = true;
+
+    await ensurePaystackScriptLoaded();
 
     if (typeof window.PaystackPop === 'function') {
       const popup = new window.PaystackPop();
@@ -1546,9 +1716,9 @@ if (cancelServerConfirmBtn) {
   verifyPaystackTransaction(rawRef, false);
 })();
 
-// WhatsApp Order Formatter
+// WhatsApp Order Formatter (uses exact NGN integer parity formula)
 function buildOrderSummaryText() {
-  const { totalQty, subtotal, discount, freeDelivery, delivery, total } = calculateTotals();
+  const ngn = calculateNgnTotals();
   const isIntl = state.deliveryZone === 'international';
   const lines = [
     `Hello ${STORE_CONFIG.brandName}, I would like to place an order.`,
@@ -1567,17 +1737,21 @@ function buildOrderSummaryText() {
   ];
 
   state.cart.forEach((item, index) => {
+    const unitNgn = Math.round(Number(item.unitPrice) * ngn.rateNgn);
+    const lineNgn = unitNgn * item.qty;
     lines.push(`${index + 1}. ${item.name}`);
     lines.push(`   Size: ${item.size} | Colour: ${item.color}`);
-    lines.push(`   Qty: ${item.qty} x ${fmt(item.unitPrice, 'NGN')} = ${fmt(item.unitPrice * item.qty, 'NGN')}`);
+    lines.push(`   Qty: ${item.qty} x ${fmtNgn(unitNgn)} = ${fmtNgn(lineNgn)}`);
     lines.push('');
   });
 
-  lines.push(`Total Items: ${totalQty}`);
-  lines.push(`Subtotal: ${fmt(subtotal, 'NGN')}`);
-  if (discount > 0 && state.promoCode) lines.push(`Promo (${state.promoCode}): -${fmt(discount, 'NGN')}`);
-  lines.push(`Delivery (${STORE_CONFIG.deliveryLabels[state.deliveryZone]}): ${freeDelivery ? 'Complimentary' : fmt(delivery, 'NGN')}`);
-  lines.push(`CHECKOUT TOTAL (NGN): ${fmt(total, 'NGN')}`);
+  lines.push(`Total Items: ${ngn.totalQty}`);
+  lines.push(`Subtotal: ${fmtNgn(ngn.subtotalNgn)}`);
+  if (ngn.discountNgn > 0 && state.promoCode) {
+    lines.push(`Promo (${state.promoCode} — subject to first-order verification): -${fmtNgn(ngn.discountNgn)}`);
+  }
+  lines.push(`Delivery (${STORE_CONFIG.deliveryLabels[state.deliveryZone]}): ${ngn.freeDelivery ? 'Complimentary' : fmtNgn(ngn.deliveryNgn)}`);
+  lines.push(`CHECKOUT TOTAL (NGN): ${fmtNgn(ngn.totalNgn)}`);
   if (isIntl) {
     lines.push('');
     lines.push('International order — please share international payment & DHL dispatch details.');
@@ -1592,19 +1766,6 @@ whatsappCheckoutBtn.addEventListener('click', () => {
   window.open(waUrl, '_blank', 'noopener,noreferrer');
   showToast('Opening WhatsApp with your formatted order summary.');
 });
-
-if (copyOrderBtn) {
-  copyOrderBtn.addEventListener('click', async () => {
-    if (!state.cart.length) return;
-    if (!validateCheckoutDetails(false)) return;
-    try {
-      await navigator.clipboard.writeText(buildOrderSummaryText());
-      showToast('Order summary copied to clipboard.');
-    } catch {
-      showToast('Unable to access clipboard.');
-    }
-  });
-}
 
 // Real Newsletter Storage in Supabase (`newsletter_subscribers`, duplicate-safe)
 newsletterForm.addEventListener('submit', async (e) => {
@@ -1662,7 +1823,7 @@ newsletterForm.addEventListener('submit', async (e) => {
   }
 });
 
-// Digital Receipt Actions, Size Guide & Shipping Policy Modals
+// Digital Receipt Actions, Size Guide, Shipping & Legal Policy Modals
 if (printReceiptBtn) {
   printReceiptBtn.addEventListener('click', () => window.print());
 }
@@ -1678,17 +1839,37 @@ function setSizeGuideTab(tab) {
   if (sgTabClothing) {
     sgTabClothing.classList.toggle('active', !isSneakers);
     sgTabClothing.setAttribute('aria-selected', String(!isSneakers));
+    sgTabClothing.setAttribute('tabindex', !isSneakers ? '0' : '-1');
   }
   if (sgTabSneakers) {
     sgTabSneakers.classList.toggle('active', isSneakers);
     sgTabSneakers.setAttribute('aria-selected', String(isSneakers));
+    sgTabSneakers.setAttribute('tabindex', isSneakers ? '0' : '-1');
   }
   if (sgPanelClothing) sgPanelClothing.hidden = isSneakers;
   if (sgPanelSneakers) sgPanelSneakers.hidden = !isSneakers;
 }
 
+if (sizeGuideModal) {
+  bindTablistKeyboard(sizeGuideModal.querySelector('[role="tablist"]'), (tabBtn) => {
+    setSizeGuideTab(tabBtn.dataset.sgTab);
+  });
+}
+
+function syncBodyScrollLock() {
+  const anyOpen =
+    !productModal.hidden ||
+    !bagBackdrop.hidden ||
+    !mobileDrawer.hidden ||
+    Boolean(sizeGuideModal && !sizeGuideModal.hidden) ||
+    Boolean(shippingModal && !shippingModal.hidden) ||
+    Boolean(legalModal && !legalModal.hidden);
+  document.body.style.overflow = anyOpen ? 'hidden' : '';
+}
+
 function openSizeGuide() {
   if (!sizeGuideModal) return;
+  if (sizeGuideModal.hidden) state.sizeGuideTriggerEl = document.activeElement;
   const preferredTab =
     !productModal.hidden && state.modalProduct?.category === 'sneakers'
       ? 'sneakers'
@@ -1697,27 +1878,45 @@ function openSizeGuide() {
         : 'clothing';
   setSizeGuideTab(preferredTab);
   sizeGuideModal.hidden = false;
-  document.body.style.overflow = 'hidden';
+  syncBodyScrollLock();
   if (sizeGuideCloseBtn) sizeGuideCloseBtn.focus();
 }
 
 function closeSizeGuide() {
   if (!sizeGuideModal) return;
   sizeGuideModal.hidden = true;
-  if (productModal.hidden && bagBackdrop.hidden) document.body.style.overflow = '';
+  syncBodyScrollLock();
+  if (state.sizeGuideTriggerEl) state.sizeGuideTriggerEl.focus();
 }
 
 function openShippingModal() {
   if (!shippingModal) return;
+  if (shippingModal.hidden) state.shippingTriggerEl = document.activeElement;
   shippingModal.hidden = false;
-  document.body.style.overflow = 'hidden';
+  syncBodyScrollLock();
   if (shippingModalCloseBtn) shippingModalCloseBtn.focus();
 }
 
 function closeShippingModal() {
   if (!shippingModal) return;
   shippingModal.hidden = true;
-  if (productModal.hidden && bagBackdrop.hidden) document.body.style.overflow = '';
+  syncBodyScrollLock();
+  if (state.shippingTriggerEl) state.shippingTriggerEl.focus();
+}
+
+function openLegalModal() {
+  if (!legalModal) return;
+  if (legalModal.hidden) state.legalTriggerEl = document.activeElement;
+  legalModal.hidden = false;
+  syncBodyScrollLock();
+  if (legalModalCloseBtn) legalModalCloseBtn.focus();
+}
+
+function closeLegalModal() {
+  if (!legalModal) return;
+  legalModal.hidden = true;
+  syncBodyScrollLock();
+  if (state.legalTriggerEl) state.legalTriggerEl.focus();
 }
 
 document.querySelectorAll('[data-open-size-guide]').forEach((btn) => {
@@ -1725,6 +1924,9 @@ document.querySelectorAll('[data-open-size-guide]').forEach((btn) => {
 });
 document.querySelectorAll('[data-open-shipping-policy]').forEach((btn) => {
   btn.addEventListener('click', openShippingModal);
+});
+document.querySelectorAll('[data-open-legal-policy]').forEach((btn) => {
+  btn.addEventListener('click', openLegalModal);
 });
 if (sgTabClothing) sgTabClothing.addEventListener('click', () => setSizeGuideTab('clothing'));
 if (sgTabSneakers) sgTabSneakers.addEventListener('click', () => setSizeGuideTab('sneakers'));
@@ -1740,19 +1942,71 @@ if (shippingModal) {
     if (e.target === shippingModal) closeShippingModal();
   });
 }
+if (legalModalCloseBtn) legalModalCloseBtn.addEventListener('click', closeLegalModal);
+if (legalModal) {
+  legalModal.addEventListener('click', (e) => {
+    if (e.target === legalModal) closeLegalModal();
+  });
+}
+
+// Accessible Focus Trap & Escape Handling for All Active Dialogs/Drawers
+function getTopmostOpenDialog() {
+  if (legalModal && !legalModal.hidden) return legalModal;
+  if (shippingModal && !shippingModal.hidden) return shippingModal;
+  if (sizeGuideModal && !sizeGuideModal.hidden) return sizeGuideModal;
+  if (!productModal.hidden) return productModal;
+  if (!bagBackdrop.hidden) return bagBackdrop;
+  if (!mobileDrawer.hidden) return mobileDrawer;
+  return null;
+}
+
+function trapTabFocus(e, container) {
+  const focusables = Array.from(
+    container.querySelectorAll(
+      'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+    )
+  ).filter((el) => !el.closest('[hidden]') && el.offsetParent !== null);
+
+  if (!focusables.length) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+
+  if (e.shiftKey) {
+    if (document.activeElement === first || !container.contains(document.activeElement)) {
+      e.preventDefault();
+      last.focus();
+    }
+  } else if (document.activeElement === last || !container.contains(document.activeElement)) {
+    e.preventDefault();
+    first.focus();
+  }
+}
 
 document.addEventListener('keydown', (e) => {
+  const activeDialog = getTopmostOpenDialog();
+  if (!activeDialog) return;
+
   if (e.key === 'Escape') {
-    if (sizeGuideModal && !sizeGuideModal.hidden) closeSizeGuide();
-    else if (shippingModal && !shippingModal.hidden) closeShippingModal();
-    else if (!productModal.hidden) closeProductDetail();
-    else if (!bagBackdrop.hidden) closeBag();
-    else if (!mobileDrawer.hidden) closeMobileDrawer();
+    if (activeDialog === legalModal) closeLegalModal();
+    else if (activeDialog === shippingModal) closeShippingModal();
+    else if (activeDialog === sizeGuideModal) closeSizeGuide();
+    else if (activeDialog === productModal) closeProductDetail();
+    else if (activeDialog === bagBackdrop) closeBag();
+    else if (activeDialog === mobileDrawer) closeMobileDrawer();
+    return;
+  }
+
+  if (e.key === 'Tab') {
+    trapTabFocus(e, activeDialog);
   }
 });
 
 // Live Supabase Product & Store Settings Loader (NO Fake Sample Fallback!)
 function mapSupabaseProduct(row, idx) {
+  const rawImages = Array.isArray(row.images) && row.images.length
+    ? row.images.map((u) => sanitizeUrl(String(u)))
+    : ['./public/brand/studio/aw01-obsidian.jpg'];
+
   return {
     id: String(row.id),
     sku: String(row.sku || `AW—${String(idx + 1).padStart(3, '0')}`),
@@ -1771,9 +2025,7 @@ function mapSupabaseProduct(row, idx) {
       : (row.category === 'sneakers' ? SNEAKER_SIZES.slice(2, 10) : CLOTHING_SIZES),
     availableSizes: Array.isArray(row.available_sizes) ? row.available_sizes.map(String) : [],
     specs: String(row.specs || ''),
-    images: Array.isArray(row.images) && row.images.length
-      ? row.images.map(String)
-      : ['./public/brand/studio/aw01-obsidian.jpg'],
+    images: rawImages,
     desc: String(row.description || ''),
     order: typeof row.sort_order === 'number' ? row.sort_order : idx + 1
   };
@@ -1782,13 +2034,11 @@ function mapSupabaseProduct(row, idx) {
 async function syncLiveProductsFromSupabase() {
   const cfg = window.AETHER_SUPABASE;
   state.inventoryStatus = 'loading';
-  renderLookbookStack();
   renderCatalogue();
 
   if (!cfg || !cfg.url || !cfg.publishableKey) {
     state.inventoryStatus = 'error';
     PRODUCTS = [];
-    renderLookbookStack();
     renderCatalogue();
     renderCart();
     return;
@@ -1819,7 +2069,6 @@ async function syncLiveProductsFromSupabase() {
     state.inventoryError = err.message || 'Network error';
   }
 
-  renderLookbookStack();
   syncFilterOptions();
   renderCatalogue();
   renderCart();
@@ -1853,7 +2102,6 @@ async function syncStoreSettingsFromSupabase() {
     if (s.free_delivery_threshold_usd != null) STORE_CONFIG.freeDeliveryThreshold = Number(s.free_delivery_threshold_usd);
     if (s.rate_ngn != null) STORE_CONFIG.currencies.NGN.rate = Number(s.rate_ngn);
     if (s.rate_gbp != null) STORE_CONFIG.currencies.GBP.rate = Number(s.rate_gbp);
-    renderLookbookStack();
     renderCatalogue();
     renderCart();
     if (!bagReviewView.hidden) renderOrderReview();

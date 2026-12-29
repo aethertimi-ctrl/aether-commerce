@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AETHER WEARS — Archive</title>
   <meta name="description" content="AETHER WEARS — Contemporary outerwear, heavyweight essentials, and sculpted sneakers." />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta name="theme-color" content="#181817" />
   <link rel="canonical" href="https://aethertimi-ctrl.github.io/aether-commerce/" />
 
@@ -34,6 +35,8 @@
       "@type": "ClothingStore",
       "name": "AETHER WEARS",
       "url": "https://aethertimi-ctrl.github.io/aether-commerce/",
+      "email": "aethertimi@gmail.com",
+      "telephone": "+2348139342375",
       "description": "Contemporary fashion, premium streetwear, and curated sneaker retail.",
       "logo": "https://aethertimi-ctrl.github.io/aether-commerce/public/brand/aether-wears-logo-dark-web.png"
     }
@@ -108,7 +111,7 @@
     <section class="hero-stage" aria-label="AETHER WEARS Campaign">
       <div class="hero-frame">
         <div class="hero-bg">
-          <img src="./public/brand/aether-hero-campaign.jpg" alt="AETHER WEARS Editorial Campaign" fetchpriority="high" />
+          <img src="./public/brand/aether-hero-campaign.jpg" alt="AETHER WEARS Editorial Campaign" width="1344" height="756" fetchpriority="high" decoding="async" />
           <div class="hero-vignette" aria-hidden="true"></div>
         </div>
 
@@ -140,11 +143,11 @@
         <!-- Single-Line Minimalist Toolbar (Desktop, Tablet & Mobile) -->
         <div class="archive-toolbar">
           <div class="dept-tabs" id="deptTabs" role="tablist" aria-label="Filter by collection">
-            <button type="button" class="dept-tab active" data-tab="all" role="tab" aria-selected="true">All</button>
-            <button type="button" class="dept-tab" data-tab="sneakers" role="tab" aria-selected="false">Sneakers</button>
-            <button type="button" class="dept-tab" data-tab="outerwear" role="tab" aria-selected="false">Outerwear</button>
-            <button type="button" class="dept-tab" data-tab="essentials" role="tab" aria-selected="false">Essentials</button>
-            <button type="button" class="dept-tab" data-tab="limited" role="tab" aria-selected="false">Limited</button>
+            <button type="button" class="dept-tab active" data-tab="all" role="tab" aria-selected="true" aria-controls="productGrid" tabindex="0">All</button>
+            <button type="button" class="dept-tab" data-tab="sneakers" role="tab" aria-selected="false" aria-controls="productGrid" tabindex="-1">Sneakers</button>
+            <button type="button" class="dept-tab" data-tab="outerwear" role="tab" aria-selected="false" aria-controls="productGrid" tabindex="-1">Outerwear</button>
+            <button type="button" class="dept-tab" data-tab="essentials" role="tab" aria-selected="false" aria-controls="productGrid" tabindex="-1">Essentials</button>
+            <button type="button" class="dept-tab" data-tab="limited" role="tab" aria-selected="false" aria-controls="productGrid" tabindex="-1">Limited</button>
           </div>
 
           <div class="toolbar-actions">
@@ -239,9 +242,10 @@
         <div class="footer-col">
           <h3>Concierge</h3>
           <a href="#" id="directWhatsappBtn" target="_blank" rel="noopener noreferrer">WhatsApp Desk</a>
-          <a href="mailto:concierge@aetherwears.com">Email Concierge</a>
+          <a href="mailto:aethertimi@gmail.com">Email Concierge</a>
           <button type="button" class="footer-link-btn" data-open-size-guide>Size &amp; Fit Guide</button>
           <button type="button" class="footer-link-btn" data-open-shipping-policy>Shipping &amp; Exchanges</button>
+          <button type="button" class="footer-link-btn" data-open-legal-policy>Privacy &amp; Terms</button>
         </div>
 
         <div class="footer-col footer-monogram-col" aria-hidden="true">
@@ -484,6 +488,7 @@
         <div class="bag-footer" id="reviewFooterActions">
           <button type="button" class="btn btn-noir btn-full" id="paystackCheckoutBtn">Pay in NGN &mdash; Paystack</button>
           <button type="button" class="btn btn-outline-noir btn-full review-copy-btn" id="whatsappCheckoutBtn">Send Order on WhatsApp</button>
+          <p class="checkout-legal-hint">By placing an order, you agree to our <button type="button" class="link-btn" data-open-legal-policy>Privacy &amp; Terms</button> and <button type="button" class="link-btn" data-open-shipping-policy>Exchange Policy</button>.</p>
           <div class="bag-secondary-actions">
             <button type="button" class="link-btn" id="backToBagBtn">&larr; Edit Bag</button>
             <button type="button" class="link-btn" id="closeFromReviewBtn">Close</button>
@@ -589,7 +594,38 @@
         </div>
         <div class="policy-block">
           <h3>7-Day Size Exchanges</h3>
-          <p>Size exchanges are accepted within 7 days of delivery provided the garment or footwear is unworn, unwashed, and returned in its original packaging with tags intact. Contact Concierge with your Order Reference to arrange an exchange.</p>
+          <p>Size exchanges are accepted within 7 days of delivery provided the garment or footwear is unworn, unwashed, and returned in its original packaging with tags intact. Contact Concierge (<a href="mailto:aethertimi@gmail.com">aethertimi@gmail.com</a> or WhatsApp 08139342375) with your Order Reference to arrange an exchange.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Privacy Policy, NDPR & Terms of Sale Modal -->
+  <div class="modal-backdrop" id="legalModal" hidden role="dialog" aria-modal="true" aria-labelledby="legalModalTitle">
+    <div class="spec-modal-shell">
+      <div class="spec-modal-head">
+        <div>
+          <span class="eyebrow">LEGAL &amp; DATA PROTECTION</span>
+          <h2 id="legalModalTitle">Privacy Policy &amp; Terms of Sale</h2>
+        </div>
+        <button type="button" class="icon-btn spec-close-btn" id="legalModalCloseBtn" aria-label="Close privacy policy and terms">&times;</button>
+      </div>
+      <div class="spec-modal-body policy-blocks">
+        <div class="policy-block">
+          <h3>Privacy &amp; Data Protection (NDPR)</h3>
+          <p>AETHER WEARS collects only the contact and shipping details required to process, verify, and deliver your order (name, email, phone/WhatsApp number, and delivery address), or to send private drop notifications when you join our list. Card and bank credentials are processed directly by Paystack on PCI-DSS compliant infrastructure and are never stored by AETHER WEARS.</p>
+        </div>
+        <div class="policy-block">
+          <h3>Pricing &amp; Payment Verification</h3>
+          <p>Online checkout is processed in Nigerian Naira (NGN &#8358;) via Paystack. Every order total is verified server-side before payment opens, and orders are confirmed only after Paystack verifies settlement. International orders outside Africa are arranged via WhatsApp Concierge (+234 813 934 2375).</p>
+        </div>
+        <div class="policy-block">
+          <h3>Returns, Exchanges &amp; Defective Items</h3>
+          <p>Eligible unworn pieces with original tags and packaging may be exchanged for size within 7 days of delivery. If you receive an incorrect or damaged item, notify us within 48 hours of receipt at <a href="mailto:aethertimi@gmail.com">aethertimi@gmail.com</a> or WhatsApp 08139342375 with your Order Reference for priority replacement or refund.</p>
+        </div>
+        <div class="policy-block">
+          <h3>Merchant Contact</h3>
+          <p>AETHER WEARS (Aether Timi) &middot; Nigeria &middot; Email: <a href="mailto:aethertimi@gmail.com">aethertimi@gmail.com</a> &middot; WhatsApp Concierge: +234 813 934 2375.</p>
         </div>
       </div>
     </div>
@@ -597,7 +633,6 @@
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="https://js.paystack.co/v2/inline.js" defer></script>
   <script src="./supabase-config.js" defer></script>
   <script src="./app.js" defer></script>
 </body>

@@ -23,14 +23,36 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Stage public storefront artifact only
+        run: |
+          rm -rf _site
+          mkdir -p _site/public/brand/studio _site/templates
+          cp index.html 404.html admin.html _site/
+          cp tokens.css styles.css admin.css _site/
+          cp supabase-config.js app.js admin.js csv-import.js sample-products.js _site/
+          cp robots.txt sitemap.xml _site/
+          cp templates/*.csv _site/templates/
+          cp public/brand/favicon.png _site/public/brand/
+          cp public/brand/*-web.png _site/public/brand/
+          cp public/brand/aether-hero-campaign.jpg _site/public/brand/
+          for f in public/brand/studio/*.jpg; do
+            case "$(basename "$f")" in
+              lookbook-01.jpg) ;;
+              *) cp "$f" _site/public/brand/studio/ ;;
+            esac
+          done
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
+
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: "."
+          path: "_site"
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4

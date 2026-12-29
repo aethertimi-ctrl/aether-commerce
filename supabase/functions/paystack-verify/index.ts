@@ -1,5 +1,6 @@
 // Supabase Edge Function: paystack-verify
-// Verifies a Paystack transaction strictly server-side and checks all DB errors.
+// Verifies a Paystack transaction strictly server-side, enforces test/live domain isolation,
+// requires a signed verify_token before marking client_abandoned, and checks all DB errors.
 // Required Secrets: PAYSTACK_SECRET_KEY, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
@@ -17,6 +18,28 @@ function jsonResponse(payload: unknown, status = 200) {
     status,
     headers: { ...corsHeaders, 'Content-Type': 'application/json' }
   });
+}
+
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+async function computeAbandonToken(secret: string, reference: string): Promise<string> {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    'raw',
+    enc.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(`aether-abandon:${reference}`));
+  return Array.from(new Uint8Array(sig), (b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
 }
 
 function mapPaystackStatus(psStatus: string): 'paid' | 'failed' | 'abandoned' | 'pending' {
@@ -46,7 +69,14 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'Server verification credentials are not configured.' }, 500);
     }
 
-    const { reference, client_abandoned } = await req.json();
+    const isLiveKey = paystackSecret.startsWith('sk_live_');
+    const isTestKey = paystackSecret.startsWith('sk_test_');
+    if (!isLiveKey && !isTestKey) {
+      return jsonResponse({ error: 'Invalid Paystack secret key prefix configured on server.' }, 500);
+    }
+    const activeEnv = isLiveKey ? 'live' : 'test';
+
+    const { reference, client_abandoned, verify_token } = await req.json();
     if (!reference || typeof reference !== 'string' || !REF_PATTERN.test(reference)) {
       return jsonResponse({ error: 'Invalid transaction reference format.' }, 400);
     }
@@ -56,7 +86,7 @@ Deno.serve(async (req) => {
     // 1. Fetch existing order
     const { data: order, error: fetchErr } = await supabase
       .from('orders')
-      .select('*')
+      .select('reference, environment, amount_kobo, total_ngn, payment_status, paystack_transaction_id, paystack_channel, paid_at')
       .eq('reference', reference)
       .maybeSingle();
 
@@ -65,6 +95,11 @@ Deno.serve(async (req) => {
     }
     if (!order) {
       return jsonResponse({ error: 'Order reference not found.' }, 404);
+    }
+
+    const orderEnv = String(order.environment || 'test').toLowerCase();
+    if (orderEnv !== activeEnv) {
+      return jsonResponse({ error: 'Order environment does not match active server payment mode.' }, 400);
     }
 
     // 2. Verify transaction directly with Paystack API
@@ -78,38 +113,51 @@ Deno.serve(async (req) => {
     const psData = await psRes.json();
 
     if (!psRes.ok || !psData.status || !psData.data) {
-      if (client_abandoned && order.payment_status === 'pending') {
-        const { error: abandErr } = await supabase
-          .from('orders')
-          .update({
+      // Only allow client_abandoned mutation if caller presents the valid HMAC verify_token
+      if (client_abandoned === true && order.payment_status === 'pending' && typeof verify_token === 'string') {
+        const expectedToken = await computeAbandonToken(paystackSecret, reference);
+        if (timingSafeEqual(verify_token.toLowerCase(), expectedToken.toLowerCase())) {
+          const { error: abandErr } = await supabase
+            .from('orders')
+            .update({
+              payment_status: 'abandoned',
+              paystack_status: 'abandoned',
+              updated_at: new Date().toISOString()
+            })
+            .eq('reference', reference)
+            .eq('payment_status', 'pending');
+
+          if (abandErr) {
+            return jsonResponse({ error: `Could not update abandoned order: ${abandErr.message}` }, 500);
+          }
+
+          return jsonResponse({
+            reference,
             payment_status: 'abandoned',
-            paystack_status: 'abandoned',
-            updated_at: new Date().toISOString()
-          })
-          .eq('reference', reference);
-
-        if (abandErr) {
-          return jsonResponse({ error: `Could not update abandoned order: ${abandErr.message}` }, 500);
+            environment: orderEnv,
+            message: 'Payment was closed before completion.'
+          }, 200);
         }
-
-        return jsonResponse({
-          reference,
-          payment_status: 'abandoned',
-          message: 'Payment was closed before completion.'
-        }, 200);
       }
 
       return jsonResponse({
         reference,
         payment_status: order.payment_status,
-        message: psData.message || 'Could not verify transaction yet.'
+        environment: orderEnv,
+        message: 'Could not verify transaction yet.'
       }, 200);
     }
 
     const tx = psData.data;
     let mappedStatus = mapPaystackStatus(tx.status);
 
-    // Strict server-side integrity checks for NGN & amount
+    // 3. Strict server-side integrity checks: currency (NGN), amount (kobo), AND environment domain (test vs live)
+    const txDomain = String(tx.domain || '').toLowerCase();
+    const domainOk = txDomain === orderEnv && txDomain === activeEnv;
+    if (!domainOk) {
+      return jsonResponse({ error: 'Transaction domain mismatch between Paystack and order environment.' }, 400);
+    }
+
     if (mappedStatus === 'paid') {
       const currencyOk = (tx.currency || '').toUpperCase() === 'NGN';
       const amountOk = Number(tx.amount) >= Number(order.amount_kobo);
@@ -144,10 +192,9 @@ Deno.serve(async (req) => {
       payment_status: finalStatus,
       paystack_status: tx.status,
       currency: 'NGN',
-      total_ngn: order.total_ngn,
-      channel: tx.channel || null,
-      gateway_response: tx.gateway_response || null,
-      environment: order.environment
+      total_ngn: finalStatus === 'paid' ? order.total_ngn : undefined,
+      channel: finalStatus === 'paid' ? (tx.channel || null) : null,
+      environment: orderEnv
     }, 200);
   } catch (err) {
     return jsonResponse({ error: err instanceof Error ? err.message : 'Verification error.' }, 500);

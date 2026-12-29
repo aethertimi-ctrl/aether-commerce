@@ -193,79 +193,6 @@ body {
 .cta-arrow { display: inline-block; transition: transform 0.2s var(--ease); }
 .hero-cta-primary:hover .cta-arrow { transform: translateX(3px); }
 
-.hero-pillars {
-  position: relative;
-  z-index: 2;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 24px;
-  padding: 0 56px 30px;
-}
-
-.pillar-item {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  padding-top: 14px;
-  border-top: 1px solid rgba(234, 229, 218, 0.22);
-  color: rgba(234, 229, 218, 0.62);
-  transition: color 0.2s;
-}
-
-.pillar-line {
-  position: absolute;
-  top: -1px;
-  left: 0;
-  width: 0;
-  height: 2px;
-  background: var(--white);
-  transition: width 0.3s var(--ease), background 0.2s;
-}
-
-.pillar-item.active .pillar-line, .pillar-item:hover .pillar-line { width: 42%; }
-.pillar-item.active .pillar-line { background: var(--oxide); }
-.pillar-item:hover, .pillar-item.active { color: var(--white); }
-.pillar-num { font-family: var(--font-mono); font-size: 0.74rem; margin-bottom: 4px; }
-.pillar-label { font-size: 0.8rem; }
-
-/* Sticky 60/40 Editorial "Shop the Look" Spread */
-.lookbook-split { padding: 64px 0 84px; background: var(--bone); border-bottom: 1px solid var(--concrete); }
-
-.lookbook-grid {
-  display: grid;
-  grid-template-columns: 1.32fr 1fr;
-  gap: 44px;
-  align-items: start;
-}
-
-.lookbook-sticky-col { position: sticky; top: 84px; }
-.lookbook-frame { position: relative; background: var(--bone); overflow: hidden; }
-
-.lookbook-frame img {
-  width: 100%;
-  height: calc(100vh - 116px);
-  max-height: 820px;
-  min-height: 520px;
-  object-fit: cover;
-  object-position: center 22%;
-}
-
-.lookbook-caption {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
-  justify-content: space-between;
-  padding: 16px 20px;
-  background: linear-gradient(to top, rgba(24, 24, 23, 0.78), transparent);
-}
-
-.lookbook-intro { padding-bottom: 22px; margin-bottom: 28px; border-bottom: 1px solid var(--concrete); }
-.lookbook-intro h2 { font-family: var(--font-display); font-size: clamp(2rem, 3.4vw, 2.9rem); font-weight: 600; text-transform: uppercase; letter-spacing: 0.01em; line-height: 1; margin-top: 8px; }
-.lookbook-stack { display: flex; flex-direction: column; gap: 40px; }
-
 /* Streamlined Archive & Single-Line Editorial Toolbar */
 .catalogue-section { padding: 76px 0 96px; background: var(--bone); }
 
@@ -471,7 +398,7 @@ body {
 }
 
 .p-badge.badge-oxide { background: var(--oxide); color: var(--white); }
-.p-badge.badge-stone { background: var(--stone); color: var(--noir); }
+.p-badge.badge-stone { background: var(--pewter); color: var(--white); }
 
 /* 1-Click Inline Size Matrix on Desktop Hover */
 .quick-size-bar {
@@ -533,7 +460,7 @@ body {
 .product-bottom-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .product-price { font-family: var(--font-mono); font-size: 0.86rem; font-weight: 500; }
 .product-status-note { font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--oxide); }
-.product-status-note.sold { color: var(--stone); }
+.product-status-note.sold { color: var(--pewter); }
 
 .empty-catalogue { text-align: center; padding: 64px 20px; border: 1px solid var(--border); background: var(--bone); }
 .empty-catalogue p { margin-bottom: 18px; color: var(--text-muted); }
@@ -709,6 +636,21 @@ body {
 .summary-line { display: flex; justify-content: space-between; align-items: center; }
 .summary-total { font-weight: 600; font-size: 0.98rem; padding-top: 10px; border-top: 1px solid var(--border); }
 .bag-secondary-actions { display: flex; justify-content: space-between; margin-top: 14px; }
+.checkout-legal-hint {
+  margin-top: 10px;
+  font-size: 0.72rem;
+  color: var(--pewter);
+  line-height: 1.45;
+  text-align: center;
+}
+.checkout-legal-hint .link-btn {
+  font-size: 0.66rem;
+}
+.policy-block a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  color: var(--oxide);
+}
 .link-btn { font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; text-decoration: underline; color: var(--noir); }
 .link-danger { color: var(--oxide); }
 

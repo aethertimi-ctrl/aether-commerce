@@ -25,7 +25,7 @@
       <form id="loginForm" class="stack-form">
         <div class="field">
           <label for="loginEmail">Admin Email</label>
-          <input type="email" id="loginEmail" required autocomplete="email" placeholder="you@aetherwears.com" />
+          <input type="email" id="loginEmail" required autocomplete="email" placeholder="aethertimi@gmail.com" />
         </div>
         <div class="field">
           <label for="loginPassword">Password</label>
@@ -103,20 +103,21 @@
         </div>
       </header>
 
-      <main class="ledger-content">
+      <main class="ledger-content" id="adminMainContent">
         <div class="role-warning" id="adminRoleWarning" role="alert" hidden></div>
+        <div class="role-warning" id="pricingSanityWarning" role="alert" hidden></div>
 
-        <!-- Live KPI Strip (Strictly real Supabase aggregates) -->
+        <!-- Live KPI Strip (Strictly real Supabase aggregates, Live vs Test isolated) -->
         <section class="kpi-strip" aria-label="Store Summary">
           <div class="kpi-cell">
-            <span class="kpi-label">PAID REVENUE (NGN)</span>
+            <span class="kpi-label" id="kpiRevenueLabel">LIVE PAID REVENUE (NGN)</span>
             <strong class="kpi-value tabular" id="kpiRevenue">&#8358;0</strong>
-            <span class="kpi-sub mono-meta" id="kpiRevenueSub">Verified orders only</span>
+            <span class="kpi-sub mono-meta" id="kpiRevenueSub">Live Paystack settlements</span>
           </div>
           <div class="kpi-cell">
-            <span class="kpi-label">PAID ORDERS</span>
+            <span class="kpi-label" id="kpiPaidLabel">LIVE PAID ORDERS</span>
             <strong class="kpi-value tabular" id="kpiPaidCount">0</strong>
-            <span class="kpi-sub mono-meta">Completed via Paystack</span>
+            <span class="kpi-sub mono-meta" id="kpiPaidSub">Completed live orders</span>
           </div>
           <div class="kpi-cell" id="kpiPendingCell">
             <span class="kpi-label">PENDING / UNPAID</span>
@@ -139,6 +140,11 @@
               <span class="mono-tag">READ-ONLY ORDER LEDGER &middot; <span id="ordersCount">0</span> SHOWN</span>
             </div>
             <div class="toolbar-controls">
+              <select id="orderEnvFilter" class="toolbar-input toolbar-select" aria-label="Filter orders by environment">
+                <option value="all">All Modes (Live KPI)</option>
+                <option value="live">Live Mode Only</option>
+                <option value="test">Test Mode Only</option>
+              </select>
               <select id="orderStatusFilter" class="toolbar-input toolbar-select" aria-label="Filter orders by payment status">
                 <option value="all">All Statuses</option>
                 <option value="paid">Paid</option>
@@ -169,6 +175,9 @@
                 <tr><td colspan="8" class="table-empty">Loading orders from Supabase...</td></tr>
               </tbody>
             </table>
+          </div>
+          <div class="orders-pagination" id="ordersPaginationWrap" hidden>
+            <button type="button" class="btn btn-outline btn-sm" id="loadMoreOrdersBtn">Load Older Orders</button>
           </div>
         </section>
 
@@ -321,10 +330,10 @@
 
           <!-- Photo Uploader -->
           <div class="field">
-            <label for="photoInput">Product Photos (1&ndash;3 images)</label>
+            <label for="photoInput">Product Photos (1&ndash;3 JPEG, PNG, or WebP images, max 5 MB each)</label>
             <div class="upload-box">
-              <input type="file" id="photoInput" accept="image/*" multiple />
-              <p class="muted-xs" id="uploadStatus">Select photos to upload straight to Supabase Storage.</p>
+              <input type="file" id="photoInput" accept="image/jpeg,image/png,image/webp" multiple />
+              <p class="muted-xs" id="uploadStatus">Select JPEG, PNG, or WebP photos (up to 5 MB each) to upload to Supabase Storage.</p>
             </div>
             <div class="uploaded-thumbs" id="uploadedThumbs"></div>
           </div>
@@ -385,16 +394,16 @@
           <!-- Horizontal Available / Unavailable Size Matrix -->
           <div class="field">
             <div class="label-row">
-              <label>Available Sizes (tap to toggle in-stock)</label>
+              <span class="field-label" id="sizeMatrixGroupLabel">Available Sizes (tap to toggle in-stock)</span>
               <button type="button" class="link-btn" id="selectAllSizesBtn">Select All</button>
             </div>
-            <div class="size-matrix" id="adminSizeMatrix"></div>
+            <div class="size-matrix" id="adminSizeMatrix" role="group" aria-labelledby="sizeMatrixGroupLabel"></div>
           </div>
 
           <!-- Collection / Edit Tags -->
           <div class="field">
-            <label>Collection Tags</label>
-            <div class="tag-checks" id="adminEditTags">
+            <span class="field-label" id="editTagsGroupLabel">Collection Tags</span>
+            <div class="tag-checks" id="adminEditTags" role="group" aria-labelledby="editTagsGroupLabel">
               <label class="check-chip"><input type="checkbox" value="new" checked /> New In</label>
               <label class="check-chip"><input type="checkbox" value="limited" /> Limited Drops</label>
               <label class="check-chip"><input type="checkbox" value="bestsellers" /> Core / Bestseller</label>

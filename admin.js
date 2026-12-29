@@ -1,27 +1,58 @@
 /* ==========================================================================
-   AETHER WEARS — Studio Admin (Supabase Auth, Storage, Product CRUD & Orders)
-   - Strict HTML escaping & HTTPS-only external image URLs
-   - Live vs. Test revenue/order KPI separation + pre-live test-pricing alerts
-   - Server-side session revocation (/auth/v1/logout) + 30-min idle auto-logout
-   - MIME (JPEG/PNG/WebP) & 5 MB photo upload guards + storage orphan cleanup
-   - Safe Restock (never creates 0-size in-stock items) + Order pagination
-   - Accessible keyboard focus trapping in drawers
+   AETHER WEARS — Studio Admin (Aligned With 27-Column NGN Merchandising Template)
+   - Native NGN pricing (price_ngn, compare_at_price_ngn, vat_included, stock_qty)
+   - Clothing & Footwear departments + Alpha / Waist (inches) / UK / EU / One Size
+   - Material, Care Instructions, Country of Origin & Return Policy fields
+   - Batch Photo Upload with filename auto-matching for Bulk CSV + Live CSV Export
+   - Live vs. Test KPI isolation, server-side logout & 30-minute idle timeout
    ========================================================================== */
 
 const CFG = window.AETHER_SUPABASE;
 const SESSION_KEY = 'aether_admin_session_v1';
-const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
 const ORDERS_PAGE_SIZE = 100;
 const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
-const CLOTHING_SUBS = ['T-shirts', 'Hoodies', 'Sweatshirts', 'Jeans', 'Trousers', 'Shorts', 'Jackets', 'Tracksuits'];
-const SNEAKER_SUBS = ['Lifestyle', 'Running', 'Basketball', 'Casual', 'High-top', 'Low-top'];
-const CLOTHING_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
-const SNEAKER_SIZES = ['EU 36', 'EU 37', 'EU 38', 'EU 39', 'EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44', 'EU 45', 'EU 46'];
+const CLOTHING_SUBS = [
+  'Jackets', 'Shirts', 'T-shirts', 'Hoodies', 'Sweatshirts',
+  'Jeans', 'Trousers', 'Shorts', 'Tracksuits'
+];
+const FOOTWEAR_SUBS = [
+  'Sneakers', 'Lifestyle', 'Running', 'Basketball', 'Casual',
+  'High-top', 'Low-top', 'Skate', 'Slides', 'Boots'
+];
+
+const SIZE_GRIDS = {
+  Alpha: ['XS', 'S', 'M', 'L', 'XL', 'XXL'],
+  'Waist (inches)': ['28', '29', '30', '31', '32', '33', '34', '36', '38', '40', '42'],
+  UK: ['UK 6', 'UK 6.5', 'UK 7', 'UK 7.5', 'UK 8', 'UK 8.5', 'UK 9', 'UK 9.5', 'UK 10', 'UK 10.5', 'UK 11', 'UK 12'],
+  EU: ['EU 36', 'EU 37', 'EU 38', 'EU 39', 'EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44', 'EU 45', 'EU 46'],
+  'One Size': ['ONE SIZE']
+};
+
+const DEFAULT_ACTIVE_SIZES = {
+  Alpha: ['S', 'M', 'L', 'XL'],
+  'Waist (inches)': ['30', '32', '34', '36'],
+  UK: ['UK 7', 'UK 8', 'UK 9', 'UK 10', 'UK 11'],
+  EU: ['EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44'],
+  'One Size': ['ONE SIZE']
+};
+
 const FALLBACK_IMG = './public/brand/studio/aw01-obsidian.jpg';
 
-// XSS & HTTPS-Only URL Sanitization Helpers
+function isFootwearCat(cat) {
+  const c = String(cat || '').toLowerCase();
+  return c === 'footwear' || c === 'sneakers';
+}
+
+function normalizeAvail(avail) {
+  const a = String(avail || 'in-stock').toLowerCase().replace(/_/g, '-');
+  if (a === 'sold-out') return 'sold-out';
+  if (a === 'limited' || a === 'low-stock') return 'limited';
+  return 'in-stock';
+}
+
 function escapeHtml(value) {
   return String(value == null ? '' : value)
     .replace(/&/g, '&amp;')
@@ -50,6 +81,26 @@ function formatNgn(amount) {
   const n = Number(amount);
   if (!Number.isFinite(n)) return '₦0';
   return `₦${Math.round(n).toLocaleString('en-NG')}`;
+}
+
+function getEffectiveRateNgn() {
+  const r = Number(currentStoreSettings?.rate_ngn ?? rateNgn?.value ?? 1600);
+  return Number.isFinite(r) && r > 0 ? r : 1600;
+}
+
+function getEffectivePriceNgn(product) {
+  if (product?.price_ngn != null && Number(product.price_ngn) > 0) {
+    return Math.round(Number(product.price_ngn));
+  }
+  return Math.round((Number(product?.price) || 0) * getEffectiveRateNgn());
+}
+
+function formatSchemaError(rawMessage) {
+  const msg = String(rawMessage || '');
+  if (/price_ngn|compare_at_price_ngn|size_system|material|stock_qty|vat_included|care_instructions|country_of_origin|return_policy|products_category_check/i.test(msg)) {
+    return 'Database schema update needed: please run supabase/migrations/006_product_template_fields_ngn.sql in your Supabase SQL Editor first.';
+  }
+  return msg;
 }
 
 function formatDate(iso) {
@@ -86,12 +137,13 @@ function setEmptyMessage(container, text, isError = false, colspan = 8) {
 let session = loadSession();
 let liveProducts = [];
 let liveOrders = [];
-let allPaidOrdersSummary = null; // Accurate aggregate across all paid orders even past 100 rows
+let allPaidOrdersSummary = null;
 let ordersOffset = 0;
 let hasMoreOrders = false;
 let currentStoreSettings = null;
 let currentImages = [];
 let selectedSizes = new Set(['S', 'M', 'L', 'XL']);
+let storageFilesCache = new Map(); // lowercase filename -> public https URL
 let lastActivityAt = Date.now();
 
 function markAdminActivity() {
@@ -122,9 +174,13 @@ const uploadStatus = document.getElementById('uploadStatus');
 const uploadedThumbs = document.getElementById('uploadedThumbs');
 const prodName = document.getElementById('prodName');
 const prodSku = document.getElementById('prodSku');
-const prodPrice = document.getElementById('prodPrice');
+const prodSortOrder = document.getElementById('prodSortOrder');
+const prodPriceNgn = document.getElementById('prodPriceNgn');
+const prodComparePriceNgn = document.getElementById('prodComparePriceNgn');
+const prodStockQty = document.getElementById('prodStockQty');
 const prodCategory = document.getElementById('prodCategory');
 const prodSubCategory = document.getElementById('prodSubCategory');
+const prodSizeSystem = document.getElementById('prodSizeSystem');
 const prodAvailability = document.getElementById('prodAvailability');
 const prodBadge = document.getElementById('prodBadge');
 const prodBadgeType = document.getElementById('prodBadgeType');
@@ -132,8 +188,13 @@ const adminSizeMatrix = document.getElementById('adminSizeMatrix');
 const selectAllSizesBtn = document.getElementById('selectAllSizesBtn');
 const adminEditTags = document.getElementById('adminEditTags');
 const prodColors = document.getElementById('prodColors');
+const prodMaterial = document.getElementById('prodMaterial');
 const prodSpecs = document.getElementById('prodSpecs');
 const prodDesc = document.getElementById('prodDesc');
+const prodCountryOrigin = document.getElementById('prodCountryOrigin');
+const prodCareInstructions = document.getElementById('prodCareInstructions');
+const prodReturnPolicy = document.getElementById('prodReturnPolicy');
+const prodVatIncluded = document.getElementById('prodVatIncluded');
 const prodLookbook = document.getElementById('prodLookbook');
 const saveProductBtn = document.getElementById('saveProductBtn');
 const productFormMsg = document.getElementById('productFormMsg');
@@ -141,6 +202,9 @@ const productFormMsg = document.getElementById('productFormMsg');
 const liveCount = document.getElementById('liveCount');
 const adminSearch = document.getElementById('adminSearch');
 const inventoryList = document.getElementById('inventoryList');
+const batchPhotoInput = document.getElementById('batchPhotoInput');
+const batchPhotoStatus = document.getElementById('batchPhotoStatus');
+const exportCatalogCsvBtn = document.getElementById('exportCatalogCsvBtn');
 const bulkUploadCsvBtn = document.getElementById('bulkUploadCsvBtn');
 const csvUploadInput = document.getElementById('csvUploadInput');
 const csvImportStatus = document.getElementById('csvImportStatus');
@@ -170,7 +234,6 @@ const loadMoreOrdersBtn = document.getElementById('loadMoreOrdersBtn');
 
 const toastEl = document.getElementById('toast');
 
-// Ledger Shell, Views, KPIs & Drawers
 const adminSidebar = document.getElementById('adminSidebar');
 const sidebarBackdrop = document.getElementById('sidebarBackdrop');
 const sidebarToggleBtn = document.getElementById('sidebarToggleBtn');
@@ -271,13 +334,17 @@ function closeOrderDrawer() {
 function updatePricingSanityWarning() {
   if (!pricingSanityWarning) return;
   const warnings = [];
-  const lowPriceItems = liveProducts.filter((p) => p.availability !== 'sold-out' && Number(p.price) > 0 && Number(p.price) < 10);
+  const lowPriceItems = liveProducts.filter((p) => {
+    if (normalizeAvail(p.availability) === 'sold-out') return false;
+    const ngn = getEffectivePriceNgn(p);
+    return ngn > 0 && ngn < 2500;
+  });
   if (lowPriceItems.length > 0) {
-    const names = lowPriceItems.slice(0, 2).map((p) => `${p.name} ($${p.price})`).join(', ');
-    warnings.push(`${lowPriceItems.length} active product(s) priced under $10 (${names})`);
+    const names = lowPriceItems.slice(0, 2).map((p) => `${p.name} (${formatNgn(getEffectivePriceNgn(p))})`).join(', ');
+    warnings.push(`${lowPriceItems.length} active product(s) priced under ₦2,500 (${names})`);
   }
   const zeroSizeActive = liveProducts.filter(
-    (p) => p.availability !== 'sold-out' && (!Array.isArray(p.available_sizes) || p.available_sizes.length === 0)
+    (p) => normalizeAvail(p.availability) !== 'sold-out' && (!Array.isArray(p.available_sizes) || p.available_sizes.length === 0)
   );
   if (zeroSizeActive.length > 0) {
     warnings.push(`${zeroSizeActive.length} in-stock product(s) have 0 selectable sizes`);
@@ -305,7 +372,9 @@ function updatePricingSanityWarning() {
 
 function updateKpis() {
   const envMode = orderEnvFilter ? orderEnvFilter.value : 'all';
-  const paidSource = Array.isArray(allPaidOrdersSummary) ? allPaidOrdersSummary : liveOrders.filter((o) => String(o.payment_status || '').toLowerCase() === 'paid');
+  const paidSource = Array.isArray(allPaidOrdersSummary)
+    ? allPaidOrdersSummary
+    : liveOrders.filter((o) => String(o.payment_status || '').toLowerCase() === 'paid');
 
   const livePaid = paidSource.filter((o) => String(o.environment || 'test').toLowerCase() === 'live');
   const testPaid = paidSource.filter((o) => String(o.environment || 'test').toLowerCase() !== 'live');
@@ -320,7 +389,7 @@ function updateKpis() {
   const pendingOrders = scopedLoaded.filter((o) => String(o.payment_status || 'pending').toLowerCase() === 'pending');
   const failedOrAband = scopedLoaded.filter((o) => ['failed', 'abandoned'].includes(String(o.payment_status || '').toLowerCase()));
   const unpaidTotal = pendingOrders.length + failedOrAband.length;
-  const soldOutCount = liveProducts.filter((p) => p.availability === 'sold-out').length;
+  const soldOutCount = liveProducts.filter((p) => normalizeAvail(p.availability) === 'sold-out').length;
 
   if (envMode === 'test') {
     if (kpiRevenueLabel) kpiRevenueLabel.textContent = 'TEST PAID REVENUE (NGN)';
@@ -330,7 +399,6 @@ function updateKpis() {
     if (kpiPaidCount) kpiPaidCount.textContent = String(testPaid.length);
     if (kpiPaidSub) kpiPaidSub.textContent = 'Paystack Test Mode only';
   } else {
-    // Both 'live' and 'all' keep primary KPI strictly LIVE so test transactions never inflate real revenue
     if (kpiRevenueLabel) kpiRevenueLabel.textContent = 'LIVE PAID REVENUE (NGN)';
     if (kpiRevenue) kpiRevenue.textContent = formatNgn(liveRevenue);
     if (kpiRevenueSub) {
@@ -461,7 +529,7 @@ async function revokeSupabaseSession(tokenToRevoke) {
       }
     });
   } catch {
-    // Best-effort revocation; local session is always wiped regardless
+    // Best-effort revocation
   }
 }
 
@@ -529,7 +597,7 @@ async function ensureFreshSession() {
     forceRelogin('Signed out after 30 minutes of inactivity.');
     return false;
   }
-  const bufferMs = 2 * 60 * 1000; // refresh 2 minutes before expiry
+  const bufferMs = 2 * 60 * 1000;
   if (session.expires_at && Date.now() >= session.expires_at - bufferMs) {
     return refreshSessionToken();
   }
@@ -623,20 +691,47 @@ signOutBtn.addEventListener('click', async () => {
   showToast('Signed out securely.');
 });
 
-// Category -> Subcategory & Size Matrix Sync
-function syncCategoryControls(defaultSelectAll = true) {
-  const isSneaker = prodCategory.value === 'sneakers';
-  const subs = isSneaker ? SNEAKER_SUBS : CLOTHING_SUBS;
-  const sizes = isSneaker ? SNEAKER_SIZES : CLOTHING_SIZES;
+// Department -> Style (sub_category) -> Size System -> Size Matrix Sync
+function syncSizeSystemOptionsForCategory(isFootwear, preferredSystem = null) {
+  const options = isFootwear
+    ? [
+        { value: 'UK', label: 'UK Footwear (UK 6–12)' },
+        { value: 'EU', label: 'EU Footwear (EU 36–46)' }
+      ]
+    : [
+        { value: 'Alpha', label: 'Alpha (XS–XXL)' },
+        { value: 'Waist (inches)', label: 'Waist (inches) (28–42)' },
+        { value: 'One Size', label: 'One Size' }
+      ];
+
+  prodSizeSystem.innerHTML = options
+    .map((o) => `<option value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</option>`)
+    .join('');
+
+  const validValues = options.map((o) => o.value);
+  if (preferredSystem && validValues.includes(preferredSystem)) {
+    prodSizeSystem.value = preferredSystem;
+  } else {
+    prodSizeSystem.value = isFootwear ? 'UK' : 'Alpha';
+  }
+}
+
+function syncCategoryControls(defaultSelectSizes = true, preferredSystem = null) {
+  const isFoot = isFootwearCat(prodCategory.value);
+  const subs = isFoot ? FOOTWEAR_SUBS : CLOTHING_SUBS;
 
   prodSubCategory.innerHTML = subs
     .map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`)
     .join('');
 
-  if (defaultSelectAll) {
-    selectedSizes = new Set(isSneaker ? ['EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44'] : ['S', 'M', 'L', 'XL']);
+  syncSizeSystemOptionsForCategory(isFoot, preferredSystem);
+
+  const activeSys = prodSizeSystem.value;
+  const grid = SIZE_GRIDS[activeSys] || SIZE_GRIDS.Alpha;
+  if (defaultSelectSizes) {
+    selectedSizes = new Set(DEFAULT_ACTIVE_SIZES[activeSys] || grid.slice(0, 4));
   }
-  renderSizeMatrix(sizes);
+  renderSizeMatrix(grid);
 }
 
 function renderSizeMatrix(sizes) {
@@ -651,6 +746,28 @@ function renderSizeMatrix(sizes) {
 
 prodCategory.addEventListener('change', () => syncCategoryControls(true));
 
+prodSubCategory.addEventListener('change', () => {
+  // When creating a new clothing item and switching style to Jeans/Trousers/Shorts, conveniently switch to Waist (inches) if still on untouched defaults
+  if (!prodId.value && !isFootwearCat(prodCategory.value)) {
+    const isBottoms = ['Jeans', 'Trousers', 'Shorts'].includes(prodSubCategory.value);
+    const targetSys = isBottoms ? 'Waist (inches)' : 'Alpha';
+    if (prodSizeSystem.value !== targetSys) {
+      prodSizeSystem.value = targetSys;
+      selectedSizes = new Set(DEFAULT_ACTIVE_SIZES[targetSys]);
+      renderSizeMatrix(SIZE_GRIDS[targetSys]);
+    }
+  }
+});
+
+prodSizeSystem.addEventListener('change', () => {
+  const sys = prodSizeSystem.value;
+  const grid = SIZE_GRIDS[sys] || SIZE_GRIDS.Alpha;
+  // Keep any currently selected sizes that belong to the new grid; otherwise preselect defaults
+  const kept = Array.from(selectedSizes).filter((s) => grid.includes(s));
+  selectedSizes = new Set(kept.length ? kept : (DEFAULT_ACTIVE_SIZES[sys] || []));
+  renderSizeMatrix(grid);
+});
+
 adminSizeMatrix.addEventListener('click', (e) => {
   const btn = e.target.closest('.sz-toggle');
   if (!btn) return;
@@ -663,7 +780,8 @@ adminSizeMatrix.addEventListener('click', (e) => {
 });
 
 selectAllSizesBtn.addEventListener('click', () => {
-  const sizes = prodCategory.value === 'sneakers' ? SNEAKER_SIZES : CLOTHING_SIZES;
+  const sys = prodSizeSystem.value;
+  const sizes = SIZE_GRIDS[sys] || SIZE_GRIDS.Alpha;
   selectedSizes = new Set(sizes);
   renderSizeMatrix(sizes);
 });
@@ -717,21 +835,27 @@ async function cleanupOrphanedProductImages(deletedProductId, imagesToCheck) {
   }
 }
 
+function validateImageFiles(files) {
+  for (const file of files) {
+    if (!ALLOWED_IMAGE_MIMES.has(file.type)) {
+      return `Rejected "${file.name}": only JPEG, PNG, and WebP images are permitted.`;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      return `Rejected "${file.name}": file exceeds the 5 MB limit (${(file.size / (1024 * 1024)).toFixed(1)} MB).`;
+    }
+  }
+  return null;
+}
+
 photoInput.addEventListener('change', async (e) => {
   const files = Array.from(e.target.files || []).slice(0, 3);
   if (!files.length) return;
 
-  for (const file of files) {
-    if (!ALLOWED_IMAGE_MIMES.has(file.type)) {
-      uploadStatus.textContent = `Rejected "${file.name}": only JPEG, PNG, and WebP images are permitted.`;
-      photoInput.value = '';
-      return;
-    }
-    if (file.size > MAX_IMAGE_BYTES) {
-      uploadStatus.textContent = `Rejected "${file.name}": file exceeds the 5 MB limit (${(file.size / (1024 * 1024)).toFixed(1)} MB).`;
-      photoInput.value = '';
-      return;
-    }
+  const validationErr = validateImageFiles(files);
+  if (validationErr) {
+    uploadStatus.textContent = validationErr;
+    photoInput.value = '';
+    return;
   }
 
   uploadStatus.textContent = `Uploading ${files.length} photo(s)...`;
@@ -753,6 +877,7 @@ photoInput.addEventListener('change', async (e) => {
         throw new Error(res.status === 403 ? 'Admin permission required to upload images.' : (errText || 'Upload failed'));
       }
       const publicUrl = `${CFG.url}/storage/v1/object/public/${CFG.bucket}/${path}`;
+      storageFilesCache.set(cleanName.toLowerCase(), publicUrl);
       currentImages.push(publicUrl);
       renderThumbnails();
     } catch (err) {
@@ -764,6 +889,107 @@ photoInput.addEventListener('change', async (e) => {
   uploadStatus.textContent = 'Photos uploaded to Supabase Storage.';
   showToast('Photo(s) uploaded.');
 });
+
+// Step 1 on Bulk CSV View: Batch Upload Photos (keeps clean filename so CSV "AW-JKT-001.jpg" auto-links!)
+async function refreshStorageFilenameMap() {
+  try {
+    const res = await authFetch(`${CFG.url}/storage/v1/object/list/${CFG.bucket}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prefix: '', limit: 500, offset: 0 })
+    });
+    if (!res.ok) return storageFilesCache;
+    const items = await res.json();
+    if (Array.isArray(items)) {
+      items.forEach((obj) => {
+        if (!obj || !obj.name) return;
+        const pubUrl = `${CFG.url}/storage/v1/object/public/${CFG.bucket}/${encodeURIComponent(obj.name).replace(/%2F/g, '/')}`;
+        storageFilesCache.set(String(obj.name).toLowerCase(), pubUrl);
+        // Also index stripped timestamp prefix (e.g. "1735000000000-AW-JKT-001.jpg" -> "aw-jkt-001.jpg")
+        const stripped = String(obj.name).replace(/^\d{10,15}-/, '').toLowerCase();
+        if (stripped && !storageFilesCache.has(stripped)) {
+          storageFilesCache.set(stripped, pubUrl);
+        }
+      });
+    }
+  } catch {
+    // Keep current cache
+  }
+  return storageFilesCache;
+}
+
+if (batchPhotoInput) {
+  batchPhotoInput.addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+
+    const validationErr = validateImageFiles(files);
+    if (validationErr) {
+      if (batchPhotoStatus) batchPhotoStatus.textContent = validationErr;
+      batchPhotoInput.value = '';
+      return;
+    }
+
+    if (batchPhotoStatus) batchPhotoStatus.textContent = `Uploading ${files.length} photo(s) to Supabase Storage...`;
+    let uploadedCount = 0;
+
+    for (const file of files) {
+      const cleanName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      try {
+        const res = await authFetch(`${CFG.url}/storage/v1/object/${CFG.bucket}/${cleanName}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': file.type,
+            'x-upsert': 'true'
+          },
+          body: file
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(res.status === 403 ? 'Admin permission required to upload images.' : (errText || 'Upload failed'));
+        }
+        const publicUrl = `${CFG.url}/storage/v1/object/public/${CFG.bucket}/${cleanName}`;
+        storageFilesCache.set(cleanName.toLowerCase(), publicUrl);
+        storageFilesCache.set(file.name.toLowerCase(), publicUrl);
+        uploadedCount++;
+        if (batchPhotoStatus) {
+          batchPhotoStatus.textContent = `Uploaded ${uploadedCount} of ${files.length} photo(s)...`;
+        }
+      } catch (err) {
+        if (batchPhotoStatus) batchPhotoStatus.textContent = `Batch upload stopped on "${file.name}": ${err.message}`;
+        batchPhotoInput.value = '';
+        return;
+      }
+    }
+
+    batchPhotoInput.value = '';
+    if (batchPhotoStatus) {
+      batchPhotoStatus.textContent = `Uploaded ${uploadedCount} photo(s). Filenames like "${files[0].name}" will now link automatically during Bulk CSV Upload.`;
+    }
+    showToast(`${uploadedCount} photo(s) ready for CSV auto-matching.`);
+  });
+}
+
+// Export Live Catalog in Exact 27-Column NGN CSV Format
+if (exportCatalogCsvBtn) {
+  exportCatalogCsvBtn.addEventListener('click', () => {
+    if (!window.AetherCsv || typeof window.AetherCsv.exportProductsToCsv !== 'function') {
+      showToast('CSV engine not loaded.');
+      return;
+    }
+    const csvContent = window.AetherCsv.exportProductsToCsv(liveProducts, getEffectiveRateNgn());
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `aether-wears-catalog-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast(`Exported ${liveProducts.length} product(s) to 27-column CSV.`);
+  });
+}
 
 // Load & Render Live Inventory
 async function fetchInventory() {
@@ -783,29 +1009,70 @@ async function fetchInventory() {
   }
 }
 
+function inferEditorSizeSystem(p) {
+  if (window.AetherCsv && typeof window.AetherCsv.normalizeSizeSystem === 'function') {
+    const explicit = window.AetherCsv.normalizeSizeSystem(p.size_system);
+    if (explicit) return explicit;
+  }
+  const sizes = Array.isArray(p.available_sizes) && p.available_sizes.length ? p.available_sizes : (p.all_sizes || []);
+  const first = String(sizes[0] || '').toUpperCase();
+  if (isFootwearCat(p.category)) {
+    return /^EU\b/.test(first) ? 'EU' : 'UK';
+  }
+  if (/^\d{2}$/.test(first)) return 'Waist (inches)';
+  return 'Alpha';
+}
+
 function populateEditorFromProduct(p, overrideAvail = null) {
   prodId.value = p.id;
-  prodName.value = p.name;
-  prodSku.value = p.sku;
-  prodPrice.value = p.price;
-  prodCategory.value = p.category;
-  syncCategoryControls(false);
-  prodSubCategory.value = p.sub_category;
-  prodAvailability.value = overrideAvail || p.availability;
-  prodBadge.value = overrideAvail === 'in-stock' && p.badge === 'SOLD OUT' ? '' : (p.badge || '');
+  prodName.value = p.name || '';
+  prodSku.value = p.sku || '';
+  prodSortOrder.value = Number.isInteger(p.sort_order) ? String(p.sort_order) : '';
+  prodPriceNgn.value = String(getEffectivePriceNgn(p));
+  prodComparePriceNgn.value = p.compare_at_price_ngn != null && Number(p.compare_at_price_ngn) > 0 ? String(Math.round(Number(p.compare_at_price_ngn))) : '';
+  prodStockQty.value = p.stock_qty != null && p.stock_qty !== '' ? String(p.stock_qty) : '';
+
+  const isFoot = isFootwearCat(p.category);
+  prodCategory.value = isFoot ? 'footwear' : 'clothing';
+
+  const inferredSys = inferEditorSizeSystem(p);
+  syncCategoryControls(false, inferredSys);
+
+  // Preserve custom or canonical sub_category
+  const subs = isFoot ? FOOTWEAR_SUBS : CLOTHING_SUBS;
+  const matchedSub = subs.find((s) => s.toLowerCase() === String(p.sub_category || '').toLowerCase());
+  if (matchedSub) {
+    prodSubCategory.value = matchedSub;
+  } else if (p.sub_category) {
+    const opt = document.createElement('option');
+    opt.value = p.sub_category;
+    opt.textContent = p.sub_category;
+    prodSubCategory.appendChild(opt);
+    prodSubCategory.value = p.sub_category;
+  }
+
+  const normAv = overrideAvail || normalizeAvail(p.availability);
+  prodAvailability.value = normAv;
+  prodBadge.value = normAv === 'in-stock' && p.badge === 'SOLD OUT' ? '' : (p.badge || '');
   prodBadgeType.value = p.badge_type || '';
-  prodColors.value = (p.colors || []).join(', ');
+  prodColors.value = (p.colors || []).join('|');
+  prodMaterial.value = p.material || '';
   prodSpecs.value = p.specs || '';
   prodDesc.value = p.description || '';
+  prodCountryOrigin.value = p.country_of_origin || '';
+  prodCareInstructions.value = p.care_instructions || '';
+  prodReturnPolicy.value = p.return_policy || '';
+  prodVatIncluded.checked = p.vat_included == null ? true : Boolean(p.vat_included);
   prodLookbook.checked = Boolean(p.lookbook);
 
+  const grid = SIZE_GRIDS[inferredSys] || SIZE_GRIDS.Alpha;
   const existingSizes = Array.isArray(p.available_sizes) ? p.available_sizes : [];
   if (overrideAvail === 'in-stock' && existingSizes.length === 0) {
-    selectedSizes = new Set(p.category === 'sneakers' ? ['EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44'] : ['S', 'M', 'L', 'XL']);
+    selectedSizes = new Set(DEFAULT_ACTIVE_SIZES[inferredSys] || grid.slice(0, 4));
   } else {
     selectedSizes = new Set(existingSizes);
   }
-  renderSizeMatrix(p.category === 'sneakers' ? SNEAKER_SIZES : CLOTHING_SIZES);
+  renderSizeMatrix(grid);
 
   adminEditTags.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
     cb.checked = (p.edits || []).includes(cb.value);
@@ -824,7 +1091,7 @@ function populateEditorFromProduct(p, overrideAvail = null) {
 function renderInventory() {
   const q = adminSearch.value.trim().toLowerCase();
   const list = q
-    ? liveProducts.filter((p) => `${p.name} ${p.sku} ${p.category} ${p.sub_category}`.toLowerCase().includes(q))
+    ? liveProducts.filter((p) => `${p.name} ${p.sku} ${p.category} ${p.sub_category} ${p.material || ''}`.toLowerCase().includes(q))
     : liveProducts;
 
   liveCount.textContent = String(liveProducts.length);
@@ -845,26 +1112,34 @@ function renderInventory() {
       const imgUrl = escapeHtml(sanitizeUrl(p.images && p.images[0]));
       const name = escapeHtml(p.name);
       const sku = escapeHtml(p.sku);
-      const cat = escapeHtml(p.category);
+      const catLabel = isFootwearCat(p.category) ? 'Footwear' : 'Clothing';
       const sub = escapeHtml(p.sub_category);
-      const availRaw = String(p.availability || 'in-stock').toLowerCase();
+      const availRaw = normalizeAvail(p.availability);
       const chipCls = availRaw === 'sold-out' ? 'chip-alert' : availRaw === 'limited' ? 'chip-warn' : 'chip-ok';
       const availLabel = availRaw === 'sold-out' ? 'SOLD OUT' : availRaw === 'limited' ? 'LIMITED' : 'IN STOCK';
       const id = escapeHtml(p.id);
       const sizeCount = Array.isArray(p.available_sizes) ? p.available_sizes.length : 0;
-      const priceStr = `$${Number(p.price || 0).toLocaleString()}`;
+      const sysShort = escapeHtml(p.size_system === 'Waist (inches)' ? 'Waist' : (p.size_system || inferEditorSizeSystem(p)));
+      const stockMeta = p.stock_qty != null ? ` · qty ${escapeHtml(p.stock_qty)}` : '';
+      const priceNgnVal = getEffectivePriceNgn(p);
+      const cmpVal = p.compare_at_price_ngn != null && Number(p.compare_at_price_ngn) > priceNgnVal ? Number(p.compare_at_price_ngn) : null;
+      const secondaryMeta = [p.badge, p.material, p.country_of_origin].filter(Boolean).join(' · ') || p.sub_category || '';
+
       return `
       <tr>
         <td class="thumb-col"><img src="${imgUrl}" alt="${name}" class="table-thumb" loading="lazy" /></td>
         <td>
           <div class="table-primary">${name}</div>
-          <div class="table-secondary mono-meta">${p.badge ? escapeHtml(p.badge) : `${sub}`}</div>
+          <div class="table-secondary mono-meta">${escapeHtml(secondaryMeta)}</div>
         </td>
         <td class="hide-sm mono-meta">${sku}</td>
-        <td class="hide-md">${cat} / ${sub}</td>
-        <td class="hide-md mono-meta tabular">${sizeCount} active</td>
+        <td class="hide-md">${escapeHtml(catLabel)} / ${sub}</td>
+        <td class="hide-md mono-meta tabular">${sizeCount} (${sysShort})${stockMeta}</td>
         <td><span class="chip ${chipCls}">${escapeHtml(availLabel)}</span></td>
-        <td class="num-col mono-val tabular">${escapeHtml(priceStr)}</td>
+        <td class="num-col mono-val tabular">
+          ${cmpVal ? `<span class="muted-xs" style="text-decoration:line-through;margin-right:6px;">${escapeHtml(formatNgn(cmpVal))}</span>` : ''}
+          <strong>${escapeHtml(formatNgn(priceNgnVal))}</strong>
+        </td>
         <td class="action-col">
           <div class="row-actions">
             <button type="button" class="inv-btn" data-edit-id="${id}">Edit</button>
@@ -891,7 +1166,7 @@ newProductScrollBtn.addEventListener('click', () => {
   openEditorDrawer();
 });
 
-// CSV Bulk Upload (validation & merge logic lives in csv-import.js -> window.AetherCsv)
+// CSV Bulk Upload (27-Column NGN Engine + Storage Filename Auto-Matcher)
 function setCsvStatus(msg, tone = '') {
   if (!csvImportStatus) return;
   if (!msg) {
@@ -933,12 +1208,19 @@ if (bulkUploadCsvBtn && csvUploadInput) {
 
     bulkUploadCsvBtn.disabled = true;
     bulkUploadCsvBtn.textContent = 'Checking CSV...';
-    setCsvStatus(`Checking "${file.name}"...`);
+    setCsvStatus(`Checking "${file.name}" and matching uploaded Storage photos...`);
 
     try {
-      const text = await file.text();
-      const existing = await fetchAllProductsForMerge();
-      const result = window.AetherCsv.buildImport(text, existing);
+      const [text, existing, storageMap] = await Promise.all([
+        file.text(),
+        fetchAllProductsForMerge(),
+        refreshStorageFilenameMap()
+      ]);
+
+      const result = window.AetherCsv.buildImport(text, existing, {
+        rateNgn: getEffectiveRateNgn(),
+        storageFiles: storageMap
+      });
 
       if (result.fileErrors.length) {
         setCsvStatus(`Nothing was uploaded. Fix the file and try again:\n${window.AetherCsv.formatReport(result)}`, 'err');
@@ -963,10 +1245,7 @@ if (bulkUploadCsvBtn && csvUploadInput) {
       const updates = result.products.length - creates;
 
       if (rejectedReport) {
-        setCsvStatus(
-          `${result.rowErrors.length} row(s) will be skipped:\n${rejectedReport}`,
-          'err'
-        );
+        setCsvStatus(`${result.rowErrors.length} row(s) will be skipped:\n${rejectedReport}`, 'err');
       } else {
         setCsvStatus(`Ready: ${creates} new, ${updates} update(s).`);
       }
@@ -975,7 +1254,7 @@ if (bulkUploadCsvBtn && csvUploadInput) {
         `Upload from "${file.name}"?\n\n` +
         `• ${creates} new product(s)\n` +
         `• ${updates} existing product(s) updated (blank cells keep current values)\n` +
-        (result.rowErrors.length ? `• ${result.rowErrors.length} row(s) with errors will be SKIPPED (see the list on the page)\n` : '') +
+        (result.rowErrors.length ? `• ${result.rowErrors.length} row(s) with errors will be SKIPPED (see list on page)\n` : '') +
         (result.skippedBlank ? `• ${result.skippedBlank} empty row(s) ignored\n` : '');
 
       if (!window.confirm(confirmMsg)) {
@@ -1000,7 +1279,7 @@ if (bulkUploadCsvBtn && csvUploadInput) {
         throw new Error(
           res.status === 401 || res.status === 403
             ? 'Admin role required to bulk-upload products.'
-            : (err.message || `HTTP ${res.status}`)
+            : formatSchemaError(err.message || `HTTP ${res.status}`)
         );
       }
 
@@ -1021,7 +1300,7 @@ if (bulkUploadCsvBtn && csvUploadInput) {
   });
 }
 
-// Admin-Only Sample Product Importer (inserts only missing IDs; never overwrites existing products)
+// Starter Sample Product Importer (non-overwriting)
 importSamplesBtn.addEventListener('click', async () => {
   const samples = Array.isArray(window.AETHER_SAMPLE_PRODUCTS) ? window.AETHER_SAMPLE_PRODUCTS : [];
   if (!samples.length) {
@@ -1045,7 +1324,7 @@ importSamplesBtn.addEventListener('click', async () => {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(res.status === 403 ? 'Admin role required to import products.' : (err.message || `HTTP ${res.status}`));
+      throw new Error(res.status === 403 ? 'Admin role required to import products.' : formatSchemaError(err.message || `HTTP ${res.status}`));
     }
     const inserted = await res.json().catch(() => []);
     const added = Array.isArray(inserted) ? inserted.length : 0;
@@ -1068,7 +1347,7 @@ importSamplesBtn.addEventListener('click', async () => {
   }
 });
 
-// Save (Create or Update) Product — blocks 0-size in-stock products
+// Save (Create or Update) Product — full 27-column NGN schema
 productForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   productFormMsg.textContent = '';
@@ -1080,46 +1359,105 @@ productForm.addEventListener('submit', async (e) => {
     return;
   }
 
-  const priceNum = Number(prodPrice.value);
-  if (!Number.isFinite(priceNum) || priceNum <= 0) {
-    productFormMsg.textContent = 'Enter a valid product price greater than $0.';
+  const priceNgnVal = Math.round(Number(prodPriceNgn.value));
+  if (!Number.isFinite(priceNgnVal) || priceNgnVal <= 0) {
+    productFormMsg.textContent = 'Enter a valid Naira price greater than ₦0.';
     productFormMsg.className = 'form-msg err';
     return;
   }
 
+  const cmpRaw = prodComparePriceNgn.value.trim();
+  const compareAtNgn = cmpRaw === '' ? null : Math.round(Number(cmpRaw));
+  if (compareAtNgn != null && (!Number.isFinite(compareAtNgn) || compareAtNgn <= priceNgnVal)) {
+    productFormMsg.textContent = 'Compare-at price must be higher than the selling Price (₦ NGN), or left blank.';
+    productFormMsg.className = 'form-msg err';
+    return;
+  }
+
+  const stockRaw = prodStockQty.value.trim();
+  const stockQty = stockRaw === '' ? null : Number(stockRaw);
+  if (stockQty != null && (!Number.isInteger(stockQty) || stockQty < 0)) {
+    productFormMsg.textContent = 'Stock Quantity must be a whole number (0 or more), or left blank.';
+    productFormMsg.className = 'form-msg err';
+    return;
+  }
+  if (stockQty === 0 && !isSoldOut) {
+    productFormMsg.textContent = 'Stock Quantity is 0 — either set Stock Status to Sold Out or enter a positive quantity.';
+    productFormMsg.className = 'form-msg err';
+    return;
+  }
+
+  const sortRaw = prodSortOrder.value.trim();
+  let sortOrder = null;
+  if (sortRaw !== '') {
+    sortOrder = Number(sortRaw);
+    if (!Number.isInteger(sortOrder) || sortOrder < 0) {
+      productFormMsg.textContent = 'Sort Order must be a whole number (0 or more), or left blank.';
+      productFormMsg.className = 'form-msg err';
+      return;
+    }
+  }
+
   const isEdit = Boolean(prodId.value);
   const id = prodId.value || `aw-${Date.now()}`;
-  const isSneaker = prodCategory.value === 'sneakers';
-  const allSizes = isSneaker ? SNEAKER_SIZES : CLOTHING_SIZES;
+  const isFoot = isFootwearCat(prodCategory.value);
+  const sizeSystem = prodSizeSystem.value || (isFoot ? 'UK' : 'Alpha');
+  const fullGrid = SIZE_GRIDS[sizeSystem] || SIZE_GRIDS.Alpha;
+  const activeSizesOrdered = isSoldOut ? [] : fullGrid.filter((sz) => selectedSizes.has(sz));
+  const baseDisplayGrid = window.AetherCsv ? window.AetherCsv.allSizesForSystem(sizeSystem) : fullGrid;
+  const allSizes = fullGrid.filter((sz) => baseDisplayGrid.includes(sz) || activeSizesOrdered.includes(sz));
+
   const editsSet = new Set(Array.from(adminEditTags.querySelectorAll('input:checked')).map((i) => i.value));
-  if (isSneaker) editsSet.add('sneakers');
+  if (isFoot) editsSet.add('sneakers');
   if (prodSubCategory.value === 'Jackets') editsSet.add('outerwear');
   if (prodAvailability.value === 'limited') editsSet.add('limited');
 
   const colors = prodColors.value
-    .split(',')
+    .split(/[|,]/)
     .map((c) => c.trim())
     .filter(Boolean);
   const cleanImages = currentImages.map((u) => sanitizeUrl(u)).filter(Boolean);
+
+  const computedUsdFallback = Math.max(0.01, Math.round((priceNgnVal / getEffectiveRateNgn()) * 100) / 100);
+
+  if (sortOrder == null) {
+    const existingRow = liveProducts.find((p) => String(p.id) === String(id));
+    if (existingRow && Number.isInteger(existingRow.sort_order)) {
+      sortOrder = existingRow.sort_order;
+    } else {
+      const maxSort = liveProducts.reduce((m, p) => (Number.isInteger(p.sort_order) && p.sort_order > m ? p.sort_order : m), 0);
+      sortOrder = maxSort + 1;
+    }
+  }
 
   const payload = {
     id,
     sku: prodSku.value.trim(),
     name: prodName.value.trim(),
-    category: prodCategory.value,
+    category: isFoot ? 'footwear' : 'clothing',
     sub_category: prodSubCategory.value,
     edits: Array.from(editsSet),
-    price: priceNum,
+    price: computedUsdFallback,
+    price_ngn: priceNgnVal,
+    compare_at_price_ngn: compareAtNgn,
+    vat_included: prodVatIncluded.checked,
+    stock_qty: stockQty,
+    size_system: sizeSystem,
+    material: prodMaterial.value.trim(),
+    care_instructions: prodCareInstructions.value.trim(),
+    country_of_origin: prodCountryOrigin.value.trim(),
+    return_policy: prodReturnPolicy.value.trim(),
     badge: prodBadge.value.trim(),
     badge_type: prodBadgeType.value,
     availability: prodAvailability.value,
-    colors: colors.length ? colors : ['Noir'],
+    colors: colors.length ? colors : ['Black'],
     all_sizes: allSizes,
-    available_sizes: isSoldOut ? [] : Array.from(selectedSizes),
+    available_sizes: activeSizesOrdered,
     specs: prodSpecs.value.trim(),
     images: cleanImages.length ? cleanImages : [FALLBACK_IMG],
     description: prodDesc.value.trim(),
-    lookbook: prodLookbook.checked
+    lookbook: prodLookbook.checked,
+    sort_order: sortOrder
   };
 
   saveProductBtn.disabled = true;
@@ -1139,7 +1477,7 @@ productForm.addEventListener('submit', async (e) => {
     });
     if (!res.ok) {
       const err = await res.json().catch(() => ({}));
-      throw new Error(res.status === 403 ? 'Admin role required to modify products.' : (err.message || `HTTP ${res.status}`));
+      throw new Error(res.status === 403 ? 'Admin role required to modify products.' : formatSchemaError(err.message || `HTTP ${res.status}`));
     }
     showToast(isEdit ? 'Product updated live.' : 'Product published live.');
     resetForm();
@@ -1157,6 +1495,7 @@ productForm.addEventListener('submit', async (e) => {
 function resetForm() {
   productForm.reset();
   prodId.value = '';
+  prodVatIncluded.checked = true;
   currentImages = [];
   renderThumbnails();
   formTitle.textContent = 'Add New Product';
@@ -1169,24 +1508,24 @@ function resetForm() {
 
 cancelEditBtn.addEventListener('click', resetForm);
 
-// Inventory Row Actions (Edit / Safe Restock & Sold Out / Delete + Storage Cleanup)
+// Inventory Row Actions
 inventoryList.addEventListener('click', async (e) => {
   const editBtn = e.target.closest('[data-edit-id]');
   const stockBtn = e.target.closest('[data-toggle-stock]');
   const delBtn = e.target.closest('[data-delete-id]');
 
   if (editBtn) {
-    const p = liveProducts.find((item) => item.id === editBtn.dataset.editId);
+    const p = liveProducts.find((item) => String(item.id) === String(editBtn.dataset.editId));
     if (!p) return;
     populateEditorFromProduct(p);
   }
 
   if (stockBtn) {
-    const p = liveProducts.find((item) => item.id === stockBtn.dataset.toggleStock);
+    const p = liveProducts.find((item) => String(item.id) === String(stockBtn.dataset.toggleStock));
     if (!p) return;
+    const curAvail = normalizeAvail(p.availability);
 
-    // If restocking a sold-out item that has 0 saved available_sizes, open editor to confirm restocked sizes!
-    if (p.availability === 'sold-out' && (!Array.isArray(p.available_sizes) || p.available_sizes.length === 0)) {
+    if (curAvail === 'sold-out' && (!Array.isArray(p.available_sizes) || p.available_sizes.length === 0)) {
       populateEditorFromProduct(p, 'in-stock');
       productFormMsg.textContent = 'Confirm the restocked sizes above and click "Update Live Product".';
       productFormMsg.className = 'form-msg ok';
@@ -1194,7 +1533,7 @@ inventoryList.addEventListener('click', async (e) => {
       return;
     }
 
-    const nextAvail = p.availability === 'sold-out' ? 'in-stock' : 'sold-out';
+    const nextAvail = curAvail === 'sold-out' ? 'in-stock' : 'sold-out';
     const nextBadge = nextAvail === 'sold-out' ? 'SOLD OUT' : (p.badge === 'SOLD OUT' ? '' : (p.badge || ''));
     try {
       const res = await authFetch(`${CFG.url}/rest/v1/${CFG.table}?id=eq.${encodeURIComponent(p.id)}`, {
@@ -1212,7 +1551,7 @@ inventoryList.addEventListener('click', async (e) => {
 
   if (delBtn) {
     const id = delBtn.dataset.deleteId;
-    const prodToDelete = liveProducts.find((item) => item.id === id);
+    const prodToDelete = liveProducts.find((item) => String(item.id) === String(id));
     if (!window.confirm('Delete this product permanently from the live storefront?')) return;
     try {
       const res = await authFetch(`${CFG.url}/rest/v1/${CFG.table}?id=eq.${encodeURIComponent(id)}`, {
@@ -1248,6 +1587,7 @@ async function fetchStoreSettings() {
     if (s.rate_ngn != null) rateNgn.value = s.rate_ngn;
     if (s.rate_gbp != null) rateGbp.value = s.rate_gbp;
     if (s.whatsapp_number) adminWhatsappNumber.value = s.whatsapp_number;
+    renderInventory();
     updatePricingSanityWarning();
   } catch {
     // defaults remain shown
@@ -1285,6 +1625,7 @@ settingsForm.addEventListener('submit', async (e) => {
       throw new Error(res.status === 403 ? 'Admin role required to save settings.' : (err.message || `HTTP ${res.status}`));
     }
     currentStoreSettings = payload;
+    renderInventory();
     updatePricingSanityWarning();
     settingsMsg.textContent = 'Live delivery fees, exchange rates, and WhatsApp number updated.';
     settingsMsg.className = 'form-msg ok';
@@ -1535,10 +1876,10 @@ function enterDashboard() {
   fetchStoreSettings();
   fetchInventory();
   fetchOrders(true);
+  refreshStorageFilenameMap();
   if (topStatusText) topStatusText.textContent = session?.user?.email ? `Signed in as ${session.user.email}` : 'Authenticated session active';
 }
 
-// Init
 if (session && session.access_token) {
   enterDashboard();
 }

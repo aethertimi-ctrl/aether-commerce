@@ -1,33 +1,37 @@
-AETHER WEARS — CSV PARAMETER GUIDE (reference only — do NOT upload this file),,,,
-"How it works: Fill one product per row in aether-wears-product-template.csv. A row whose id (or sku) matches an existing product UPDATES it; any other row CREATES a new product. On updates, blank cells keep the current value. Type CLEAR in an optional cell to empty it. The whole file is rejected if the same id or sku appears twice.",,,,
+AETHER WEARS — 27-COLUMN NGN CSV PARAMETER GUIDE (reference only — do NOT upload this file),,,,
+"How it works: Fill one product per row in aether-wears-product-template.csv. A row whose id (or sku) matches an existing product UPDATES it; any other row CREATES a new product. On updates, blank cells keep the current value. Type CLEAR in an optional cell to empty it. Lists support pipe (|) or quoted commas.",,,,
 ,,,,
 Column Name,Studio Admin Field,Required for NEW products,Allowed Values / Format,Example
-id,Product ID (internal),No,"Letters, numbers, - and _ only. Leave blank to match by sku (or create one from the sku). To update a product, use its existing id or sku.",aw-005
-sku,SKU / Lot Code,Yes,"Unique code. Must not repeat within the file.",AW—005
-name,Product Name,Yes,"Up to 120 characters.",Heavyweight Boxy Hoodie
-price_usd,Price ($),Yes,"Whole number above 0 in USD. No $ sign, commas or decimals. Converted to NGN at checkout using the Store Settings rate.",185
-category,Department,Yes,"Exactly one of: clothing | sneakers",clothing
-sub_category,Style,Yes,"clothing: T-shirts, Hoodies, Sweatshirts, Jeans, Trousers, Shorts, Jackets, Tracksuits | sneakers: Lifestyle, Running, Basketball, Casual, High-top, Low-top",Hoodies
-availability,Stock Status,Yes,"Exactly one of: in-stock | limited | sold-out  (note the hyphens — ""sold out"" or ""instock"" are rejected)",in-stock
-badge,Badge Label,No,"Up to 24 characters. CLEAR removes it.",520 GSM
+id,Product ID,No,"Letters, numbers, - and _ only (e.g. 1, 2, aw-001). Leave blank to match/derive from sku.",1
+sku,SKU / Lot Code,Yes,"Unique code. Must not repeat within the file.",AW-JKT-001
+name,Product Name,Yes,"Up to 120 characters.",Distressed Denim Trucker Jacket
+price_ngn,Price (₦ NGN),Yes,"Whole Naira amount above 0 (no ₦ sign or commas). Used directly by Paystack NGN checkout.",85000
+category,Department,Yes,"Clothing | Footwear (sneakers also accepted)",Clothing
+sub_category,Style,Yes,"Clothing: Jackets, Shirts, T-shirts, Hoodies, Sweatshirts, Jeans, Trousers, Shorts, Tracksuits | Footwear: Sneakers, Lifestyle, Running, Basketball, Casual, High-top, Low-top, Skate, Slides, Boots",Jackets
+availability,Stock Status,Yes,"in_stock | limited | sold_out (hyphenated in-stock / sold-out also accepted)",in_stock
+badge,Badge Label,No,"Up to 24 characters. CLEAR removes it.",NEW DROP
 badge_type,Badge Tone,No,"oxide | noir | stone. CLEAR removes it.",oxide
-available_sizes,Available Sizes,"Yes (unless availability is sold-out)","Comma-separated, wrapped in double quotes. clothing: XS, S, M, L, XL, XXL | sneakers: EU 36, EU 37, EU 38, EU 39, EU 40, EU 41, EU 42, EU 43, EU 44, EU 45, EU 46. Ignored (emptied) when availability is sold-out. Sizes are never filled in automatically.","S, M, L, XL"
-edits,Collection Tags,No,"Comma-separated from: new, limited, bestsellers, outerwear, essentials, sneakers. CLEAR removes all.","new, essentials"
-colors,Colours,Yes,"Comma-separated colourway names (up to 40 characters each).","Noir, Bone"
-specs,Material / Specs,No,"Short material / fit notes. CLEAR removes it.",520 GSM ORGANIC FLEECE · BOXY FIT
-description,Description,No,"1–2 sentences. CLEAR removes it.","Structured 520 GSM brushed fleece hoodie with a cropped boxy fit."
-photo_1,Product Photo 1 (Main),Yes,"A FULL web link starting with https:// (e.g. the public link of a photo uploaded in Studio Admin or Supabase Storage), OR a path from the website files starting with ./public/. A bare file name such as hoodie.jpg is REJECTED because the website cannot find it.",https://hppecblnxqimtlyarqva.supabase.co/storage/v1/object/public/product-images/1735000000000-hoodie.jpg
-photo_2,Product Photo 2 (Hover / Angle),No,"Same rules as photo_1. Blank keeps the current photo; CLEAR removes it.",./public/brand/studio/lookbook-01.jpg
-photo_3,Product Photo 3 (Detail),No,"Same rules as photo_1. Blank keeps the current photo; CLEAR removes it.",
-lookbook,Feature in Shop the Look,No,"TRUE or FALSE (yes/no and 1/0 also accepted). Default for new products: FALSE.",TRUE
-sort_order,Display Order,No,"Whole number, 0 or more (lower shows first). New products default to the end of the list.",5
+available_sizes,Available Sizes,"Yes (unless sold_out)","Pipe-separated (S|M|L|XL) or range shorthand (32-40, UK 7-11, S-XL) or quoted commas. Matches size_system.",S|M|L|XL
+edits,Collection Tags,No,"Pipe- or comma-separated from: new, limited, bestsellers, outerwear, essentials, sneakers. CLEAR removes all.",new|outerwear
+colors,Colours,Yes,"Pipe-separated (Black|Light blue|White) or quoted comma-separated colour names.",Black|Light blue|White
+specs,Features / Construction,No,"Semicolon- or dot-separated garment details. CLEAR removes it.",Button front; two chest pockets; distressed finish
+description,Description,No,"1–2 concise sentences. CLEAR removes it.","Washed black denim jacket with cross patches and textured silver-tone buttons."
+photo_1,Product Photo 1 (Main),Yes,"Full https:// URL, ./public/... path, OR a filename (e.g. AW-JKT-001.jpg) that you uploaded via Studio Admin -> Bulk CSV Step 1 (Batch Photo Upload).",AW-JKT-001.jpg
+photo_2,Product Photo 2 (Angle 2),No,"Same rules as photo_1. Blank keeps current photo; CLEAR removes it.",
+photo_3,Product Photo 3 (Detail),No,"Same rules as photo_1. Blank keeps current photo; CLEAR removes it.",
+lookbook,Feature Flag,No,"TRUE or FALSE (default FALSE).",FALSE
+sort_order,Display Order,No,"Whole number, 0 or more (lower shows first).",1
+compare_at_price_ngn,Compare-at Price (₦ NGN),No,"Optional strike-through original Naira price (must be higher than price_ngn). CLEAR removes it.",110000
+vat_included,VAT Included,No,"TRUE or FALSE (default TRUE).",TRUE
+stock_qty,Stock Quantity,No,"Optional whole number >= 0 (e.g. 12). CLEAR removes stock count limit.",10
+size_system,Size System,No,"Alpha (XS–XXL) | Waist (inches) (28–42, supports 32-40) | UK (UK 3.5–13, supports 7-11) | EU (EU 36–46) | One Size",Alpha
+material,Material,No,"Fabric / upper composition. CLEAR removes it.",Denim
+care_instructions,Care Instructions,No,"Wash / care notes. CLEAR removes it.",Machine wash cold inside out; hang dry
+country_of_origin,Country of Origin,No,"Manufacturing origin (e.g. Turkey, Nigeria). CLEAR removes it.",Turkey
+return_policy,Return Policy Note,No,"Optional per-item return/exchange note. CLEAR removes it.",7-day size exchange
 ,,,,
-"EXAMPLE ROWS — copy the lines below into the template if useful, then edit them. Rows that reuse an existing id or sku will UPDATE that live product.",,,,
-id,sku,name,price_usd,category,sub_category,availability,badge,badge_type,available_sizes,edits,colors,specs,description,photo_1,photo_2,photo_3,lookbook,sort_order
-aw-example-hoodie,AW—EX1,Example Heavyweight Hoodie,185,clothing,Hoodies,in-stock,520 GSM,noir,"S, M, L, XL","new, essentials","Washed Noir, Bone",520 GSM ORGANIC FLEECE · DROPPED SHOULDER,"Structured brushed fleece hoodie in a cropped boxy fit.",./public/brand/studio/hoodie-noir.jpg,./public/brand/studio/lookbook-01.jpg,,TRUE,50
-aw-example-runner,AW—EX2,Example Bone Runner,295,sneakers,Running,limited,LIMITED,oxide,"EU 40, EU 41, EU 43","new, sneakers, limited","Bone / Stone",BALLISTIC MESH · STONE SUEDE,"Technical runner with bone mesh and stone suede overlays.",./public/brand/studio/runner-bone.jpg,,,FALSE,51
-aw-example-bomber,AW—EX3,Example Bomber (Sold Out),360,clothing,Jackets,sold-out,SOLD OUT,stone,,"outerwear","Noir",JAPANESE NYLON TWILL,"Water-repellent nylon bomber.",./public/brand/studio/bomber-noir.jpg,,,FALSE,52
-,,,,
-"UPDATE EXAMPLE — change only the price and stock of an existing product (all other blank cells keep their current values):",,,,
-id,sku,name,price_usd,category,sub_category,availability,badge,badge_type,available_sizes,edits,colors,specs,description,photo_1,photo_2,photo_3,lookbook,sort_order
-aw-hoodie-02,,,195,,,limited,,,"M, L",,,,,,,,,
+"EXAMPLE ROWS (27-column NGN template format):",,,,
+id,sku,name,price_ngn,category,sub_category,availability,badge,badge_type,available_sizes,edits,colors,specs,description,photo_1,photo_2,photo_3,lookbook,sort_order,compare_at_price_ngn,vat_included,stock_qty,size_system,material,care_instructions,country_of_origin,return_policy
+1,AW-JKT-001,Distressed Denim Trucker Jacket,95000,Clothing,Jackets,in_stock,NEW,noir,S|M|L|XL,new|outerwear,Washed black,Button front; two chest pockets; cross patches; distressed finish,"Washed black denim jacket with cross patches and a worn-in distressed finish.",https://hppecblnxqimtlyarqva.supabase.co/storage/v1/object/public/product-images/AW-JKT-001.jpg,,,FALSE,1,115000,TRUE,8,Alpha,Denim,Wash cold inside out,Nigeria,7-day size exchange
+5,AW-SNK-002,Lanvin Curb Sneakers,180000,Footwear,Sneakers,limited,LIMITED,oxide,UK 7|UK 8|UK 9|UK 10,new|sneakers|limited,Black|White,Chunky sole; oversized patterned laces; contrast panels,Bold chunky sneaker in black and white with extra-wide patterned laces.,https://hppecblnxqimtlyarqva.supabase.co/storage/v1/object/public/product-images/AW-SNK-002.jpg,,,FALSE,5,,TRUE,4,UK,Leather & mesh,Spot clean only,,7-day size exchange
+13,AW-JNS-004,DNZ Baggy Ripped Jeans Blue,68000,Clothing,Jeans,in_stock,,,32-40,essentials,Blue,Five pockets; baggy fit; ripped knees; faded wash,"Faded blue baggy jeans with ripped knees, in waist sizes 32 to 40.",https://hppecblnxqimtlyarqva.supabase.co/storage/v1/object/public/product-images/AW-JNS-004.jpg,,,FALSE,13,,TRUE,15,Waist (inches),Denim,Machine wash cold,Turkey,7-day size exchange

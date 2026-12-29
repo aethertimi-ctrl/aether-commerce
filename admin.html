@@ -199,10 +199,10 @@
                   <th class="thumb-col"><span class="sr-only">Image</span></th>
                   <th>Product</th>
                   <th class="hide-sm">SKU</th>
-                  <th class="hide-md">Category</th>
-                  <th class="hide-md">Sizes</th>
+                  <th class="hide-md">Department / Style</th>
+                  <th class="hide-md">Sizes / Stock</th>
                   <th>Status</th>
-                  <th class="num-col">Price (USD)</th>
+                  <th class="num-col">Price (NGN)</th>
                   <th class="action-col">Actions</th>
                 </tr>
               </thead>
@@ -263,32 +263,46 @@
           </div>
         </section>
 
-        <!-- VIEW 4: BULK CSV & STARTER CATALOG -->
+        <!-- VIEW 4: BULK CSV & BATCH PHOTO UPLOAD -->
         <section class="ledger-view" id="viewCsv" aria-label="Bulk CSV Import" hidden>
           <div class="csv-grid">
             <div class="ledger-panel">
               <div class="ledger-panel-head">
-                <h2>Bulk CSV Upload</h2>
-                <span class="mono-tag">VALIDATES BEFORE WRITE</span>
+                <h2>1. Batch Upload Photos for CSV</h2>
+                <span class="mono-tag">FILENAME AUTO-MATCH</span>
               </div>
-              <p class="muted csv-copy">Download the header-only template, fill one product per row, and upload. Blank cells on existing products keep their current database values; duplicates and invalid sizes/URLs are rejected before anything is written.</p>
-              <div class="csv-actions">
-                <a href="./templates/aether-wears-product-template.csv" download="aether-wears-product-template.csv" class="btn btn-outline btn-sm" id="downloadCsvBtn">Download CSV Template</a>
-                <a href="./templates/aether-wears-parameter-guide.csv" download="aether-wears-parameter-guide.csv" class="btn btn-outline btn-sm" id="downloadGuideBtn">Download Guide &amp; Examples</a>
-                <button type="button" class="btn btn-noir btn-sm" id="bulkUploadCsvBtn">Bulk Upload CSV</button>
-                <input type="file" id="csvUploadInput" accept=".csv,text/csv" hidden />
+              <p class="muted csv-copy">If your CSV uses filenames like <code>AW-JKT-001.jpg</code> in <code>photo_1..3</code>, upload those photos here first. Studio Admin stores them in Supabase Storage and automatically links each filename during Bulk CSV Upload.</p>
+              <div class="upload-box">
+                <label for="batchPhotoInput" class="sr-only">Select product photos for batch upload</label>
+                <input type="file" id="batchPhotoInput" accept="image/jpeg,image/png,image/webp" multiple />
+                <p class="muted-xs" id="batchPhotoStatus">Select multiple JPEG, PNG, or WebP files (max 5 MB each, e.g. AW-JKT-001.jpg).</p>
               </div>
             </div>
 
             <div class="ledger-panel">
               <div class="ledger-panel-head">
-                <h2>Starter Sample Import</h2>
-                <span class="mono-tag">NON-OVERWRITING</span>
+                <h2>2. 27-Column NGN Bulk CSV</h2>
+                <span class="mono-tag">VALIDATES BEFORE WRITE</span>
               </div>
-              <p class="muted csv-copy">Inserts missing sample products only. Any product whose ID already exists in your live catalog is skipped and left unchanged.</p>
+              <p class="muted csv-copy">Matches the 27-column NGN template (<code>price_ngn</code>, <code>Clothing</code> / <code>Footwear</code>, <code>Alpha</code> / <code>Waist (inches)</code> / <code>UK</code> / <code>EU</code>, <code>32-40</code> ranges, <code>|</code> lists, material, origin &amp; stock qty). Blank cells on existing products keep current values.</p>
               <div class="csv-actions">
-                <button type="button" class="btn btn-outline btn-sm" id="importSamplesBtn">Import Sample Products</button>
+                <a href="./templates/aether-wears-product-template.csv" download="aether-wears-product-template.csv" class="btn btn-outline btn-sm" id="downloadCsvBtn">Download CSV Template</a>
+                <a href="./templates/aether-wears-parameter-guide.csv" download="aether-wears-parameter-guide.csv" class="btn btn-outline btn-sm" id="downloadGuideBtn">Download Guide</a>
+                <button type="button" class="btn btn-outline btn-sm" id="exportCatalogCsvBtn">Export Live Catalog CSV</button>
+                <button type="button" class="btn btn-noir btn-sm" id="bulkUploadCsvBtn">Bulk Upload CSV</button>
+                <input type="file" id="csvUploadInput" accept=".csv,text/csv" hidden />
               </div>
+            </div>
+          </div>
+
+          <div class="ledger-panel" style="margin-top:20px;">
+            <div class="ledger-panel-head">
+              <h2>Starter Sample Import</h2>
+              <span class="mono-tag">NON-OVERWRITING</span>
+            </div>
+            <p class="muted csv-copy">Inserts missing sample products only. Any product whose ID already exists in your live catalog is skipped and left unchanged.</p>
+            <div class="csv-actions">
+              <button type="button" class="btn btn-outline btn-sm" id="importSamplesBtn">Import Sample Products</button>
             </div>
           </div>
         </section>
@@ -338,42 +352,67 @@
             <div class="uploaded-thumbs" id="uploadedThumbs"></div>
           </div>
 
-          <div class="two-col">
+          <div class="three-col">
             <div class="field">
               <label for="prodName">Product Name *</label>
-              <input type="text" id="prodName" required placeholder="e.g. AW-02 Bone High-Top" />
+              <input type="text" id="prodName" required placeholder="e.g. Distressed Denim Trucker Jacket" />
             </div>
             <div class="field">
               <label for="prodSku">SKU / Lot Code *</label>
-              <input type="text" id="prodSku" required placeholder="e.g. AW—015" />
+              <input type="text" id="prodSku" required placeholder="e.g. AW-JKT-001" />
+            </div>
+            <div class="field">
+              <label for="prodSortOrder">Sort Order</label>
+              <input type="number" id="prodSortOrder" min="0" step="1" placeholder="Auto (e.g. 1)" />
             </div>
           </div>
 
           <div class="three-col">
             <div class="field">
-              <label for="prodPrice">Price ($) *</label>
-              <input type="number" id="prodPrice" required min="1" step="1" placeholder="280" />
+              <label for="prodPriceNgn">Price (&#8358; NGN) *</label>
+              <input type="number" id="prodPriceNgn" required min="1" step="1" placeholder="85000" />
             </div>
+            <div class="field">
+              <label for="prodComparePriceNgn">Compare-at Price (&#8358; NGN)</label>
+              <input type="number" id="prodComparePriceNgn" min="1" step="1" placeholder="Optional (e.g. 110000)" />
+            </div>
+            <div class="field">
+              <label for="prodStockQty">Stock Quantity</label>
+              <input type="number" id="prodStockQty" min="0" step="1" placeholder="Optional (e.g. 12)" />
+            </div>
+          </div>
+
+          <div class="three-col">
             <div class="field">
               <label for="prodCategory">Department *</label>
               <select id="prodCategory">
                 <option value="clothing">Clothing</option>
-                <option value="sneakers">Sneakers</option>
+                <option value="footwear">Footwear</option>
               </select>
             </div>
             <div class="field">
-              <label for="prodSubCategory">Style *</label>
+              <label for="prodSubCategory">Style (sub_category) *</label>
               <select id="prodSubCategory"></select>
+            </div>
+            <div class="field">
+              <label for="prodSizeSystem">Size System *</label>
+              <select id="prodSizeSystem">
+                <option value="Alpha">Alpha (XS&ndash;XXL)</option>
+                <option value="Waist (inches)">Waist (inches) (28&ndash;42)</option>
+                <option value="UK">UK Footwear (UK 6&ndash;12)</option>
+                <option value="EU">EU Footwear (EU 36&ndash;46)</option>
+                <option value="One Size">One Size</option>
+              </select>
             </div>
           </div>
 
           <div class="three-col">
             <div class="field">
-              <label for="prodAvailability">Stock Status</label>
+              <label for="prodAvailability">Stock Status *</label>
               <select id="prodAvailability">
-                <option value="in-stock">In Stock</option>
-                <option value="limited">Limited Stock</option>
-                <option value="sold-out">Sold Out</option>
+                <option value="in-stock">In Stock (in_stock)</option>
+                <option value="limited">Limited Stock (limited)</option>
+                <option value="sold-out">Sold Out (sold_out)</option>
               </select>
             </div>
             <div class="field">
@@ -415,13 +454,18 @@
 
           <div class="two-col">
             <div class="field">
-              <label for="prodColors">Colours (comma-separated)</label>
-              <input type="text" id="prodColors" placeholder="Noir, Bone, Stone" value="Noir, Bone" />
+              <label for="prodColors">Colours (pipe | or comma-separated) *</label>
+              <input type="text" id="prodColors" required placeholder="Black|Light blue|White" value="Black" />
             </div>
             <div class="field">
-              <label for="prodSpecs">Material / Specs</label>
-              <input type="text" id="prodSpecs" placeholder="520 GSM COTTON · BOXY FIT" />
+              <label for="prodMaterial">Material</label>
+              <input type="text" id="prodMaterial" placeholder="Denim, 100% Cotton, Mesh & synthetic overlays..." />
             </div>
+          </div>
+
+          <div class="field">
+            <label for="prodSpecs">Features / Construction (specs)</label>
+            <input type="text" id="prodSpecs" placeholder="Button front; two chest pockets; distressed finish" />
           </div>
 
           <div class="field">
@@ -429,10 +473,31 @@
             <textarea id="prodDesc" rows="3" placeholder="Concise architectural description of the piece..."></textarea>
           </div>
 
-          <label class="check-inline" hidden>
-            <input type="checkbox" id="prodLookbook" />
-            <span>Feature in Homepage "Shop the Look" Spread</span>
-          </label>
+          <div class="three-col">
+            <div class="field">
+              <label for="prodCountryOrigin">Country of Origin</label>
+              <input type="text" id="prodCountryOrigin" placeholder="e.g. Nigeria, Turkey" />
+            </div>
+            <div class="field">
+              <label for="prodCareInstructions">Care Instructions</label>
+              <input type="text" id="prodCareInstructions" placeholder="Wash cold inside out; hang dry" />
+            </div>
+            <div class="field">
+              <label for="prodReturnPolicy">Return Policy Note</label>
+              <input type="text" id="prodReturnPolicy" placeholder="7-day size exchange" />
+            </div>
+          </div>
+
+          <div class="two-col">
+            <label class="check-chip">
+              <input type="checkbox" id="prodVatIncluded" checked />
+              <span>VAT Included in Price</span>
+            </label>
+            <label class="check-chip">
+              <input type="checkbox" id="prodLookbook" />
+              <span>Featured / Lookbook Flag</span>
+            </label>
+          </div>
 
           <button type="submit" class="btn btn-noir btn-full" id="saveProductBtn">Publish Product to Live Store</button>
           <p class="form-msg" id="productFormMsg" aria-live="polite"></p>

@@ -1,0 +1,10 @@
+.git
+.github
+supabase
+tests
+*.md
+public/brand/studio/lookbook-01.jpg
+public/brand/*-logo-dark.png
+public/brand/*-logo-light.png
+public/brand/aw-monogram-dark.png
+public/brand/aw-monogram-light.png

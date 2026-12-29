@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /admin.html
+
+Sitemap: https://aethertimi-ctrl.github.io/aether-commerce/sitemap.xml

@@ -1,9 +1,19 @@
 /* ==========================================================================
    AETHER WEARS — Studio Admin (Supabase Auth, Storage, Product CRUD & Orders)
+   - Strict HTML escaping & HTTPS-only external image URLs
+   - Live vs. Test revenue/order KPI separation + pre-live test-pricing alerts
+   - Server-side session revocation (/auth/v1/logout) + 30-min idle auto-logout
+   - MIME (JPEG/PNG/WebP) & 5 MB photo upload guards + storage orphan cleanup
+   - Safe Restock (never creates 0-size in-stock items) + Order pagination
+   - Accessible keyboard focus trapping in drawers
    ========================================================================== */
 
 const CFG = window.AETHER_SUPABASE;
 const SESSION_KEY = 'aether_admin_session_v1';
+const IDLE_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes
+const ORDERS_PAGE_SIZE = 100;
+const ALLOWED_IMAGE_MIMES = new Set(['image/jpeg', 'image/png', 'image/webp']);
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5 MB
 
 const CLOTHING_SUBS = ['T-shirts', 'Hoodies', 'Sweatshirts', 'Jeans', 'Trousers', 'Shorts', 'Jackets', 'Tracksuits'];
 const SNEAKER_SUBS = ['Lifestyle', 'Running', 'Basketball', 'Casual', 'High-top', 'Low-top'];
@@ -11,7 +21,7 @@ const CLOTHING_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
 const SNEAKER_SIZES = ['EU 36', 'EU 37', 'EU 38', 'EU 39', 'EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44', 'EU 45', 'EU 46'];
 const FALLBACK_IMG = './public/brand/studio/aw01-obsidian.jpg';
 
-// XSS & URL Sanitization Helpers
+// XSS & HTTPS-Only URL Sanitization Helpers
 function escapeHtml(value) {
   return String(value == null ? '' : value)
     .replace(/&/g, '&amp;')
@@ -27,7 +37,7 @@ function sanitizeUrl(url, fallback = FALLBACK_IMG) {
   if (/^\.\/[a-zA-Z0-9._/\-]+$/.test(raw)) return raw;
   try {
     const parsed = new URL(raw);
-    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+    if (parsed.protocol === 'https:') {
       return parsed.href;
     }
   } catch {
@@ -76,13 +86,26 @@ function setEmptyMessage(container, text, isError = false, colspan = 8) {
 let session = loadSession();
 let liveProducts = [];
 let liveOrders = [];
+let allPaidOrdersSummary = null; // Accurate aggregate across all paid orders even past 100 rows
+let ordersOffset = 0;
+let hasMoreOrders = false;
+let currentStoreSettings = null;
 let currentImages = [];
 let selectedSizes = new Set(['S', 'M', 'L', 'XL']);
+let lastActivityAt = Date.now();
+
+function markAdminActivity() {
+  lastActivityAt = Date.now();
+}
+['pointerdown', 'keydown', 'touchstart'].forEach((evt) => {
+  window.addEventListener(evt, markAdminActivity, { passive: true });
+});
 
 // DOM
 const loginSection = document.getElementById('loginSection');
 const dashboardSection = document.getElementById('dashboardSection');
 const adminRoleWarning = document.getElementById('adminRoleWarning');
+const pricingSanityWarning = document.getElementById('pricingSanityWarning');
 const signOutBtn = document.getElementById('signOutBtn');
 const loginForm = document.getElementById('loginForm');
 const loginEmail = document.getElementById('loginEmail');
@@ -137,10 +160,13 @@ const saveSettingsBtn = document.getElementById('saveSettingsBtn');
 const settingsMsg = document.getElementById('settingsMsg');
 
 const ordersCount = document.getElementById('ordersCount');
+const orderEnvFilter = document.getElementById('orderEnvFilter');
 const orderStatusFilter = document.getElementById('orderStatusFilter');
 const orderSearch = document.getElementById('orderSearch');
 const refreshOrdersBtn = document.getElementById('refreshOrdersBtn');
 const ordersList = document.getElementById('ordersList');
+const ordersPaginationWrap = document.getElementById('ordersPaginationWrap');
+const loadMoreOrdersBtn = document.getElementById('loadMoreOrdersBtn');
 
 const toastEl = document.getElementById('toast');
 
@@ -168,9 +194,12 @@ const viewTitles = {
   csv: 'Bulk CSV'
 };
 
+const kpiRevenueLabel = document.getElementById('kpiRevenueLabel');
 const kpiRevenue = document.getElementById('kpiRevenue');
 const kpiRevenueSub = document.getElementById('kpiRevenueSub');
+const kpiPaidLabel = document.getElementById('kpiPaidLabel');
 const kpiPaidCount = document.getElementById('kpiPaidCount');
+const kpiPaidSub = document.getElementById('kpiPaidSub');
 const kpiPendingCount = document.getElementById('kpiPendingCount');
 const kpiPendingCell = document.getElementById('kpiPendingCell');
 const kpiPendingSub = document.getElementById('kpiPendingSub');
@@ -228,28 +257,94 @@ function openEditorDrawer() {
 function closeEditorDrawer() {
   if (!editorDrawerBackdrop) return;
   editorDrawerBackdrop.hidden = true;
-  document.body.style.overflow = '';
+  if (!orderDrawerBackdrop || orderDrawerBackdrop.hidden) document.body.style.overflow = '';
   if (lastEditorTrigger && typeof lastEditorTrigger.focus === 'function') lastEditorTrigger.focus();
 }
 
 function closeOrderDrawer() {
   if (!orderDrawerBackdrop) return;
   orderDrawerBackdrop.hidden = true;
-  document.body.style.overflow = '';
+  if (!editorDrawerBackdrop || editorDrawerBackdrop.hidden) document.body.style.overflow = '';
   if (lastOrderTrigger && typeof lastOrderTrigger.focus === 'function') lastOrderTrigger.focus();
 }
 
+function updatePricingSanityWarning() {
+  if (!pricingSanityWarning) return;
+  const warnings = [];
+  const lowPriceItems = liveProducts.filter((p) => p.availability !== 'sold-out' && Number(p.price) > 0 && Number(p.price) < 10);
+  if (lowPriceItems.length > 0) {
+    const names = lowPriceItems.slice(0, 2).map((p) => `${p.name} ($${p.price})`).join(', ');
+    warnings.push(`${lowPriceItems.length} active product(s) priced under $10 (${names})`);
+  }
+  const zeroSizeActive = liveProducts.filter(
+    (p) => p.availability !== 'sold-out' && (!Array.isArray(p.available_sizes) || p.available_sizes.length === 0)
+  );
+  if (zeroSizeActive.length > 0) {
+    warnings.push(`${zeroSizeActive.length} in-stock product(s) have 0 selectable sizes`);
+  }
+  if (currentStoreSettings) {
+    const rNgn = Number(currentStoreSettings.rate_ngn);
+    const localFee = Number(currentStoreSettings.delivery_local_usd);
+    if (Number.isFinite(rNgn) && rNgn <= 1050) {
+      warnings.push(`test exchange rate (${rNgn} NGN/USD)`);
+    }
+    if (Number.isFinite(localFee) && localFee > 0 && localFee < 1) {
+      warnings.push(`test local delivery fee ($${localFee})`);
+    }
+  }
+
+  if (warnings.length > 0) {
+    pricingSanityWarning.textContent =
+      `Pre-Live Readiness Alert: Detected ${warnings.join('; ')}. Update Catalog pricing and Delivery & Rates before switching Paystack to Live Mode.`;
+    pricingSanityWarning.hidden = false;
+  } else {
+    pricingSanityWarning.hidden = true;
+    pricingSanityWarning.textContent = '';
+  }
+}
+
 function updateKpis() {
-  const paidOrders = liveOrders.filter((o) => String(o.payment_status || '').toLowerCase() === 'paid');
-  const pendingOrders = liveOrders.filter((o) => String(o.payment_status || 'pending').toLowerCase() === 'pending');
-  const failedOrAband = liveOrders.filter((o) => ['failed', 'abandoned'].includes(String(o.payment_status || '').toLowerCase()));
-  const paidRevenue = paidOrders.reduce((sum, o) => sum + (Number(o.total_ngn) || 0), 0);
+  const envMode = orderEnvFilter ? orderEnvFilter.value : 'all';
+  const paidSource = Array.isArray(allPaidOrdersSummary) ? allPaidOrdersSummary : liveOrders.filter((o) => String(o.payment_status || '').toLowerCase() === 'paid');
+
+  const livePaid = paidSource.filter((o) => String(o.environment || 'test').toLowerCase() === 'live');
+  const testPaid = paidSource.filter((o) => String(o.environment || 'test').toLowerCase() !== 'live');
+
+  const liveRevenue = livePaid.reduce((sum, o) => sum + (Number(o.total_ngn) || 0), 0);
+  const testRevenue = testPaid.reduce((sum, o) => sum + (Number(o.total_ngn) || 0), 0);
+
+  const scopedLoaded = envMode === 'all'
+    ? liveOrders
+    : liveOrders.filter((o) => String(o.environment || 'test').toLowerCase() === envMode);
+
+  const pendingOrders = scopedLoaded.filter((o) => String(o.payment_status || 'pending').toLowerCase() === 'pending');
+  const failedOrAband = scopedLoaded.filter((o) => ['failed', 'abandoned'].includes(String(o.payment_status || '').toLowerCase()));
   const unpaidTotal = pendingOrders.length + failedOrAband.length;
   const soldOutCount = liveProducts.filter((p) => p.availability === 'sold-out').length;
 
-  if (kpiRevenue) kpiRevenue.textContent = formatNgn(paidRevenue);
-  if (kpiRevenueSub) kpiRevenueSub.textContent = paidOrders.length ? `${paidOrders.length} verified order${paidOrders.length === 1 ? '' : 's'}` : 'No paid orders yet';
-  if (kpiPaidCount) kpiPaidCount.textContent = String(paidOrders.length);
+  if (envMode === 'test') {
+    if (kpiRevenueLabel) kpiRevenueLabel.textContent = 'TEST PAID REVENUE (NGN)';
+    if (kpiRevenue) kpiRevenue.textContent = formatNgn(testRevenue);
+    if (kpiRevenueSub) kpiRevenueSub.textContent = testPaid.length ? `${testPaid.length} test order${testPaid.length === 1 ? '' : 's'} (non-cash)` : 'No test paid orders';
+    if (kpiPaidLabel) kpiPaidLabel.textContent = 'TEST PAID ORDERS';
+    if (kpiPaidCount) kpiPaidCount.textContent = String(testPaid.length);
+    if (kpiPaidSub) kpiPaidSub.textContent = 'Paystack Test Mode only';
+  } else {
+    // Both 'live' and 'all' keep primary KPI strictly LIVE so test transactions never inflate real revenue
+    if (kpiRevenueLabel) kpiRevenueLabel.textContent = 'LIVE PAID REVENUE (NGN)';
+    if (kpiRevenue) kpiRevenue.textContent = formatNgn(liveRevenue);
+    if (kpiRevenueSub) {
+      kpiRevenueSub.textContent = testPaid.length > 0
+        ? `Test paid excluded: ${formatNgn(testRevenue)} (${testPaid.length} test)`
+        : (livePaid.length ? `${livePaid.length} verified live order${livePaid.length === 1 ? '' : 's'}` : 'No live paid orders yet');
+    }
+    if (kpiPaidLabel) kpiPaidLabel.textContent = 'LIVE PAID ORDERS';
+    if (kpiPaidCount) kpiPaidCount.textContent = String(livePaid.length);
+    if (kpiPaidSub) {
+      kpiPaidSub.textContent = testPaid.length > 0 ? `+ ${testPaid.length} in Test Mode` : 'Completed live settlements';
+    }
+  }
+
   if (kpiPendingCount) kpiPendingCount.textContent = String(unpaidTotal);
   if (kpiPendingSub) kpiPendingSub.textContent = `${pendingOrders.length} pending · ${failedOrAband.length} failed/abandoned`;
   if (kpiPendingCell) kpiPendingCell.classList.toggle('has-attention', pendingOrders.length > 0);
@@ -257,6 +352,7 @@ function updateKpis() {
   if (kpiSoldOutMeta) kpiSoldOutMeta.textContent = `${soldOutCount} sold out`;
   if (navOrdersCount) navOrdersCount.textContent = String(liveOrders.length);
   if (navCatalogCount) navCatalogCount.textContent = String(liveProducts.length);
+  updatePricingSanityWarning();
 }
 
 if (sidebarToggleBtn) sidebarToggleBtn.addEventListener('click', openSidebar);
@@ -277,11 +373,44 @@ if (orderDrawerBackdrop) {
   });
 }
 
+function trapDrawerTab(e, container) {
+  const focusables = Array.from(
+    container.querySelectorAll(
+      'a[href], button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+    )
+  ).filter((el) => !el.closest('[hidden]') && el.offsetParent !== null);
+  if (!focusables.length) return;
+  const first = focusables[0];
+  const last = focusables[focusables.length - 1];
+  if (e.shiftKey) {
+    if (document.activeElement === first || !container.contains(document.activeElement)) {
+      e.preventDefault();
+      last.focus();
+    }
+  } else if (document.activeElement === last || !container.contains(document.activeElement)) {
+    e.preventDefault();
+    first.focus();
+  }
+}
+
 document.addEventListener('keydown', (e) => {
-  if (e.key !== 'Escape') return;
-  if (orderDrawerBackdrop && !orderDrawerBackdrop.hidden) closeOrderDrawer();
-  else if (editorDrawerBackdrop && !editorDrawerBackdrop.hidden) closeEditorDrawer();
-  else if (adminSidebar && adminSidebar.classList.contains('open')) closeSidebar();
+  const activeDrawer =
+    orderDrawerBackdrop && !orderDrawerBackdrop.hidden
+      ? orderDrawerBackdrop
+      : editorDrawerBackdrop && !editorDrawerBackdrop.hidden
+        ? editorDrawerBackdrop
+        : null;
+
+  if (e.key === 'Escape') {
+    if (activeDrawer === orderDrawerBackdrop) closeOrderDrawer();
+    else if (activeDrawer === editorDrawerBackdrop) closeEditorDrawer();
+    else if (adminSidebar && adminSidebar.classList.contains('open')) closeSidebar();
+    return;
+  }
+
+  if (e.key === 'Tab' && activeDrawer) {
+    trapDrawerTab(e, activeDrawer);
+  }
 });
 
 let toastTimer = null;
@@ -321,10 +450,27 @@ function authHeaders(extra = {}) {
 let refreshInFlight = null;
 let refreshIntervalId = null;
 
+async function revokeSupabaseSession(tokenToRevoke) {
+  if (!tokenToRevoke || !CFG?.url) return;
+  try {
+    await fetch(`${CFG.url}/auth/v1/logout`, {
+      method: 'POST',
+      headers: {
+        apikey: CFG.publishableKey,
+        Authorization: `Bearer ${tokenToRevoke}`
+      }
+    });
+  } catch {
+    // Best-effort revocation; local session is always wiped regardless
+  }
+}
+
 function forceRelogin(message = 'Your admin session expired. Please sign in again.') {
+  const oldToken = session?.access_token;
   clearInterval(refreshIntervalId);
   refreshIntervalId = null;
   saveSession(null);
+  revokeSupabaseSession(oldToken);
   dashboardSection.hidden = true;
   signOutBtn.hidden = true;
   loginSection.hidden = false;
@@ -379,6 +525,10 @@ async function refreshSessionToken() {
 
 async function ensureFreshSession() {
   if (!session || !session.access_token) return false;
+  if (Date.now() - lastActivityAt > IDLE_TIMEOUT_MS) {
+    forceRelogin('Signed out after 30 minutes of inactivity.');
+    return false;
+  }
   const bufferMs = 2 * 60 * 1000; // refresh 2 minutes before expiry
   if (session.expires_at && Date.now() >= session.expires_at - bufferMs) {
     return refreshSessionToken();
@@ -387,7 +537,8 @@ async function ensureFreshSession() {
 }
 
 async function authFetch(url, options = {}) {
-  await ensureFreshSession();
+  const fresh = await ensureFreshSession();
+  if (!fresh && !session) throw new Error('Session expired. Please sign in again.');
   const baseHeaders = options.headers || {};
   let res = await fetch(url, { ...options, headers: authHeaders(baseHeaders) });
   if (res.status === 401 && session && session.refresh_token) {
@@ -441,6 +592,7 @@ loginForm.addEventListener('submit', async (e) => {
     const expiresAt = data.expires_at
       ? Number(data.expires_at) * 1000
       : Date.now() + Number(data.expires_in || 3600) * 1000;
+    lastActivityAt = Date.now();
     saveSession({
       access_token: data.access_token,
       refresh_token: data.refresh_token || null,
@@ -458,14 +610,17 @@ loginForm.addEventListener('submit', async (e) => {
   }
 });
 
-signOutBtn.addEventListener('click', () => {
+signOutBtn.addEventListener('click', async () => {
+  const tokenToRevoke = session?.access_token;
   clearInterval(refreshIntervalId);
   refreshIntervalId = null;
   saveSession(null);
   dashboardSection.hidden = true;
   signOutBtn.hidden = true;
   loginSection.hidden = false;
-  showToast('Signed out.');
+  if (loginMsg) loginMsg.textContent = '';
+  await revokeSupabaseSession(tokenToRevoke);
+  showToast('Signed out securely.');
 });
 
 // Category -> Subcategory & Size Matrix Sync
@@ -488,7 +643,8 @@ function renderSizeMatrix(sizes) {
   adminSizeMatrix.innerHTML = sizes
     .map((sz) => {
       const safe = escapeHtml(sz);
-      return `<button type="button" class="sz-toggle ${selectedSizes.has(sz) ? 'active' : ''}" data-sz="${safe}">${safe}</button>`;
+      const isSelected = selectedSizes.has(sz);
+      return `<button type="button" class="sz-toggle ${isSelected ? 'active' : ''}" data-sz="${safe}" aria-pressed="${isSelected}">${safe}</button>`;
     })
     .join('');
 }
@@ -501,7 +657,9 @@ adminSizeMatrix.addEventListener('click', (e) => {
   const sz = btn.dataset.sz;
   if (selectedSizes.has(sz)) selectedSizes.delete(sz);
   else selectedSizes.add(sz);
-  btn.classList.toggle('active', selectedSizes.has(sz));
+  const isSelected = selectedSizes.has(sz);
+  btn.classList.toggle('active', isSelected);
+  btn.setAttribute('aria-pressed', String(isSelected));
 });
 
 selectAllSizesBtn.addEventListener('click', () => {
@@ -510,7 +668,7 @@ selectAllSizesBtn.addEventListener('click', () => {
   renderSizeMatrix(sizes);
 });
 
-// Photo Upload to Supabase Storage (`product-images`)
+// Photo Upload to Supabase Storage (`product-images`) with MIME & 5 MB Guard
 function renderThumbnails() {
   uploadedThumbs.innerHTML = currentImages
     .map((url, i) => {
@@ -518,7 +676,7 @@ function renderThumbnails() {
       return `
       <div class="thumb-item">
         <img src="${safeUrl}" alt="Product photo ${i + 1}" />
-        <button type="button" class="thumb-remove" data-rm-img="${i}" aria-label="Remove photo">&times;</button>
+        <button type="button" class="thumb-remove" data-rm-img="${i}" aria-label="Remove photo ${i + 1}">&times;</button>
       </div>
     `;
     })
@@ -532,9 +690,50 @@ uploadedThumbs.addEventListener('click', (e) => {
   renderThumbnails();
 });
 
+function extractOwnedBucketObjectPath(publicUrl) {
+  const prefix = `${CFG.url}/storage/v1/object/public/${CFG.bucket}/`;
+  if (typeof publicUrl === 'string' && publicUrl.startsWith(prefix)) {
+    return publicUrl.slice(prefix.length);
+  }
+  return null;
+}
+
+async function cleanupOrphanedProductImages(deletedProductId, imagesToCheck) {
+  if (!Array.isArray(imagesToCheck) || !imagesToCheck.length) return;
+  const stillUsed = new Set();
+  for (const p of liveProducts) {
+    if (p.id === deletedProductId) continue;
+    for (const img of p.images || []) stillUsed.add(img);
+  }
+  for (const imgUrl of imagesToCheck) {
+    if (stillUsed.has(imgUrl)) continue;
+    const objPath = extractOwnedBucketObjectPath(imgUrl);
+    if (!objPath) continue;
+    try {
+      await authFetch(`${CFG.url}/storage/v1/object/${CFG.bucket}/${objPath}`, { method: 'DELETE' });
+    } catch {
+      // Best-effort storage cleanup
+    }
+  }
+}
+
 photoInput.addEventListener('change', async (e) => {
   const files = Array.from(e.target.files || []).slice(0, 3);
   if (!files.length) return;
+
+  for (const file of files) {
+    if (!ALLOWED_IMAGE_MIMES.has(file.type)) {
+      uploadStatus.textContent = `Rejected "${file.name}": only JPEG, PNG, and WebP images are permitted.`;
+      photoInput.value = '';
+      return;
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      uploadStatus.textContent = `Rejected "${file.name}": file exceeds the 5 MB limit (${(file.size / (1024 * 1024)).toFixed(1)} MB).`;
+      photoInput.value = '';
+      return;
+    }
+  }
+
   uploadStatus.textContent = `Uploading ${files.length} photo(s)...`;
 
   for (const file of files) {
@@ -544,7 +743,7 @@ photoInput.addEventListener('change', async (e) => {
       const res = await authFetch(`${CFG.url}/storage/v1/object/${CFG.bucket}/${path}`, {
         method: 'POST',
         headers: {
-          'Content-Type': file.type || 'image/jpeg',
+          'Content-Type': file.type,
           'x-upsert': 'true'
         },
         body: file
@@ -582,6 +781,44 @@ async function fetchInventory() {
   } catch (err) {
     setEmptyMessage(inventoryList, `Could not load products: ${err.message}.`, true);
   }
+}
+
+function populateEditorFromProduct(p, overrideAvail = null) {
+  prodId.value = p.id;
+  prodName.value = p.name;
+  prodSku.value = p.sku;
+  prodPrice.value = p.price;
+  prodCategory.value = p.category;
+  syncCategoryControls(false);
+  prodSubCategory.value = p.sub_category;
+  prodAvailability.value = overrideAvail || p.availability;
+  prodBadge.value = overrideAvail === 'in-stock' && p.badge === 'SOLD OUT' ? '' : (p.badge || '');
+  prodBadgeType.value = p.badge_type || '';
+  prodColors.value = (p.colors || []).join(', ');
+  prodSpecs.value = p.specs || '';
+  prodDesc.value = p.description || '';
+  prodLookbook.checked = Boolean(p.lookbook);
+
+  const existingSizes = Array.isArray(p.available_sizes) ? p.available_sizes : [];
+  if (overrideAvail === 'in-stock' && existingSizes.length === 0) {
+    selectedSizes = new Set(p.category === 'sneakers' ? ['EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44'] : ['S', 'M', 'L', 'XL']);
+  } else {
+    selectedSizes = new Set(existingSizes);
+  }
+  renderSizeMatrix(p.category === 'sneakers' ? SNEAKER_SIZES : CLOTHING_SIZES);
+
+  adminEditTags.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+    cb.checked = (p.edits || []).includes(cb.value);
+  });
+
+  currentImages = [...(p.images || [])].map((u) => sanitizeUrl(u));
+  renderThumbnails();
+
+  formTitle.textContent = `Edit: ${p.name}`;
+  saveProductBtn.textContent = 'Update Live Product';
+  cancelEditBtn.hidden = false;
+  productFormMsg.textContent = '';
+  openEditorDrawer();
 }
 
 function renderInventory() {
@@ -643,8 +880,9 @@ function renderInventory() {
 
 adminSearch.addEventListener('input', renderInventory);
 refreshBtn.addEventListener('click', () => {
+  fetchStoreSettings();
   fetchInventory();
-  fetchOrders();
+  fetchOrders(true);
   if (topStatusText) topStatusText.textContent = `Synced ${new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`;
 });
 
@@ -830,16 +1068,34 @@ importSamplesBtn.addEventListener('click', async () => {
   }
 });
 
-// Save (Create or Update) Product
+// Save (Create or Update) Product — blocks 0-size in-stock products
 productForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   productFormMsg.textContent = '';
+
+  const isSoldOut = prodAvailability.value === 'sold-out';
+  if (!isSoldOut && selectedSizes.size === 0) {
+    productFormMsg.textContent = 'Select at least one available size, or set Stock Status to Sold Out.';
+    productFormMsg.className = 'form-msg err';
+    return;
+  }
+
+  const priceNum = Number(prodPrice.value);
+  if (!Number.isFinite(priceNum) || priceNum <= 0) {
+    productFormMsg.textContent = 'Enter a valid product price greater than $0.';
+    productFormMsg.className = 'form-msg err';
+    return;
+  }
 
   const isEdit = Boolean(prodId.value);
   const id = prodId.value || `aw-${Date.now()}`;
   const isSneaker = prodCategory.value === 'sneakers';
   const allSizes = isSneaker ? SNEAKER_SIZES : CLOTHING_SIZES;
-  const edits = Array.from(adminEditTags.querySelectorAll('input:checked')).map((i) => i.value);
+  const editsSet = new Set(Array.from(adminEditTags.querySelectorAll('input:checked')).map((i) => i.value));
+  if (isSneaker) editsSet.add('sneakers');
+  if (prodSubCategory.value === 'Jackets') editsSet.add('outerwear');
+  if (prodAvailability.value === 'limited') editsSet.add('limited');
+
   const colors = prodColors.value
     .split(',')
     .map((c) => c.trim())
@@ -852,14 +1108,14 @@ productForm.addEventListener('submit', async (e) => {
     name: prodName.value.trim(),
     category: prodCategory.value,
     sub_category: prodSubCategory.value,
-    edits,
-    price: Number(prodPrice.value),
+    edits: Array.from(editsSet),
+    price: priceNum,
     badge: prodBadge.value.trim(),
     badge_type: prodBadgeType.value,
     availability: prodAvailability.value,
     colors: colors.length ? colors : ['Noir'],
     all_sizes: allSizes,
-    available_sizes: prodAvailability.value === 'sold-out' ? [] : Array.from(selectedSizes),
+    available_sizes: isSoldOut ? [] : Array.from(selectedSizes),
     specs: prodSpecs.value.trim(),
     images: cleanImages.length ? cleanImages : [FALLBACK_IMG],
     description: prodDesc.value.trim(),
@@ -906,14 +1162,14 @@ function resetForm() {
   formTitle.textContent = 'Add New Product';
   saveProductBtn.textContent = 'Publish Product to Live Store';
   cancelEditBtn.hidden = true;
-  uploadStatus.textContent = 'Select photos to upload straight to Supabase Storage.';
+  uploadStatus.textContent = 'Select JPEG, PNG, or WebP photos (up to 5 MB each) to upload to Supabase Storage.';
   productFormMsg.textContent = '';
   syncCategoryControls(true);
 }
 
 cancelEditBtn.addEventListener('click', resetForm);
 
-// Inventory Row Actions (Edit / Toggle Sold Out / Delete)
+// Inventory Row Actions (Edit / Safe Restock & Sold Out / Delete + Storage Cleanup)
 inventoryList.addEventListener('click', async (e) => {
   const editBtn = e.target.closest('[data-edit-id]');
   const stockBtn = e.target.closest('[data-toggle-stock]');
@@ -922,42 +1178,24 @@ inventoryList.addEventListener('click', async (e) => {
   if (editBtn) {
     const p = liveProducts.find((item) => item.id === editBtn.dataset.editId);
     if (!p) return;
-    prodId.value = p.id;
-    prodName.value = p.name;
-    prodSku.value = p.sku;
-    prodPrice.value = p.price;
-    prodCategory.value = p.category;
-    syncCategoryControls(false);
-    prodSubCategory.value = p.sub_category;
-    prodAvailability.value = p.availability;
-    prodBadge.value = p.badge || '';
-    prodBadgeType.value = p.badge_type || '';
-    prodColors.value = (p.colors || []).join(', ');
-    prodSpecs.value = p.specs || '';
-    prodDesc.value = p.description || '';
-    prodLookbook.checked = Boolean(p.lookbook);
-
-    selectedSizes = new Set(p.available_sizes || []);
-    renderSizeMatrix(p.category === 'sneakers' ? SNEAKER_SIZES : CLOTHING_SIZES);
-
-    adminEditTags.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
-      cb.checked = (p.edits || []).includes(cb.value);
-    });
-
-    currentImages = [...(p.images || [])].map((u) => sanitizeUrl(u));
-    renderThumbnails();
-
-    formTitle.textContent = `Edit: ${p.name}`;
-    saveProductBtn.textContent = 'Update Live Product';
-    cancelEditBtn.hidden = false;
-    openEditorDrawer();
+    populateEditorFromProduct(p);
   }
 
   if (stockBtn) {
     const p = liveProducts.find((item) => item.id === stockBtn.dataset.toggleStock);
     if (!p) return;
+
+    // If restocking a sold-out item that has 0 saved available_sizes, open editor to confirm restocked sizes!
+    if (p.availability === 'sold-out' && (!Array.isArray(p.available_sizes) || p.available_sizes.length === 0)) {
+      populateEditorFromProduct(p, 'in-stock');
+      productFormMsg.textContent = 'Confirm the restocked sizes above and click "Update Live Product".';
+      productFormMsg.className = 'form-msg ok';
+      showToast('Confirm restocked sizes and save.');
+      return;
+    }
+
     const nextAvail = p.availability === 'sold-out' ? 'in-stock' : 'sold-out';
-    const nextBadge = nextAvail === 'sold-out' ? 'SOLD OUT' : '';
+    const nextBadge = nextAvail === 'sold-out' ? 'SOLD OUT' : (p.badge === 'SOLD OUT' ? '' : (p.badge || ''));
     try {
       const res = await authFetch(`${CFG.url}/rest/v1/${CFG.table}?id=eq.${encodeURIComponent(p.id)}`, {
         method: 'PATCH',
@@ -974,12 +1212,16 @@ inventoryList.addEventListener('click', async (e) => {
 
   if (delBtn) {
     const id = delBtn.dataset.deleteId;
+    const prodToDelete = liveProducts.find((item) => item.id === id);
     if (!window.confirm('Delete this product permanently from the live storefront?')) return;
     try {
       const res = await authFetch(`${CFG.url}/rest/v1/${CFG.table}?id=eq.${encodeURIComponent(id)}`, {
         method: 'DELETE'
       });
       if (!res.ok) throw new Error(res.status === 403 ? 'Admin role required.' : 'Delete failed');
+      if (prodToDelete?.images) {
+        cleanupOrphanedProductImages(id, prodToDelete.images);
+      }
       showToast('Product deleted.');
       fetchInventory();
     } catch (err) {
@@ -998,6 +1240,7 @@ async function fetchStoreSettings() {
     const rows = await res.json();
     if (!Array.isArray(rows) || !rows.length) return;
     const s = rows[0];
+    currentStoreSettings = s;
     if (s.delivery_local_usd != null) feeLocalUsd.value = s.delivery_local_usd;
     if (s.delivery_africa_usd != null) feeAfricaUsd.value = s.delivery_africa_usd;
     if (s.delivery_intl_usd != null) feeIntlUsd.value = s.delivery_intl_usd;
@@ -1005,6 +1248,7 @@ async function fetchStoreSettings() {
     if (s.rate_ngn != null) rateNgn.value = s.rate_ngn;
     if (s.rate_gbp != null) rateGbp.value = s.rate_gbp;
     if (s.whatsapp_number) adminWhatsappNumber.value = s.whatsapp_number;
+    updatePricingSanityWarning();
   } catch {
     // defaults remain shown
   }
@@ -1040,6 +1284,8 @@ settingsForm.addEventListener('submit', async (e) => {
       const err = await res.json().catch(() => ({}));
       throw new Error(res.status === 403 ? 'Admin role required to save settings.' : (err.message || `HTTP ${res.status}`));
     }
+    currentStoreSettings = payload;
+    updatePricingSanityWarning();
     settingsMsg.textContent = 'Live delivery fees, exchange rates, and WhatsApp number updated.';
     settingsMsg.className = 'form-msg ok';
     showToast('Delivery fees & rates saved live.');
@@ -1052,13 +1298,39 @@ settingsForm.addEventListener('submit', async (e) => {
   }
 });
 
-// Read-Only Orders List
-async function fetchOrders() {
-  setEmptyMessage(ordersList, 'Loading orders from Supabase...');
+// Read-Only Orders List (Paginated + Full Paid KPI Summary)
+async function fetchPaidKpiSummary() {
   try {
-    const res = await authFetch(`${CFG.url}/rest/v1/orders?select=*&order=created_at.desc&limit=100`, {
-      headers: { Accept: 'application/json' }
-    });
+    const res = await authFetch(
+      `${CFG.url}/rest/v1/orders?select=environment,payment_status,total_ngn&payment_status=eq.paid`,
+      { headers: { Accept: 'application/json' } }
+    );
+    if (!res.ok) return;
+    const rows = await res.json();
+    if (Array.isArray(rows)) {
+      allPaidOrdersSummary = rows;
+      updateKpis();
+    }
+  } catch {
+    // Fallback to loaded orders
+  }
+}
+
+async function fetchOrders(reset = true) {
+  if (reset) {
+    ordersOffset = 0;
+    setEmptyMessage(ordersList, 'Loading orders from Supabase...');
+    fetchPaidKpiSummary();
+  } else if (loadMoreOrdersBtn) {
+    loadMoreOrdersBtn.disabled = true;
+    loadMoreOrdersBtn.textContent = 'Loading...';
+  }
+
+  try {
+    const res = await authFetch(
+      `${CFG.url}/rest/v1/orders?select=*&order=created_at.desc&limit=${ORDERS_PAGE_SIZE}&offset=${ordersOffset}`,
+      { headers: { Accept: 'application/json' } }
+    );
     if (res.status === 401 || res.status === 403) {
       throw new Error('Access denied. Admin role (app_metadata.role = "admin") is required to view orders.');
     }
@@ -1067,12 +1339,29 @@ async function fetchOrders() {
       throw new Error(err.message || `HTTP ${res.status}`);
     }
     const rows = await res.json();
-    liveOrders = Array.isArray(rows) ? rows : [];
+    const pageRows = Array.isArray(rows) ? rows : [];
+    hasMoreOrders = pageRows.length === ORDERS_PAGE_SIZE;
+    liveOrders = reset ? pageRows : [...liveOrders, ...pageRows];
+    ordersOffset = liveOrders.length;
+    if (ordersPaginationWrap) ordersPaginationWrap.hidden = !hasMoreOrders;
     renderOrders();
   } catch (err) {
-    ordersCount.textContent = '0';
-    setEmptyMessage(ordersList, `Could not load orders: ${err.message}`, true);
+    if (reset) {
+      ordersCount.textContent = '0';
+      setEmptyMessage(ordersList, `Could not load orders: ${err.message}`, true);
+    } else {
+      showToast(`Could not load older orders: ${err.message}`);
+    }
+  } finally {
+    if (loadMoreOrdersBtn) {
+      loadMoreOrdersBtn.disabled = false;
+      loadMoreOrdersBtn.textContent = 'Load Older Orders';
+    }
   }
+}
+
+if (loadMoreOrdersBtn) {
+  loadMoreOrdersBtn.addEventListener('click', () => fetchOrders(false));
 }
 
 function orderStatusChipClass(statusRaw) {
@@ -1163,10 +1452,13 @@ function openOrderDetail(ref) {
 }
 
 function renderOrders() {
+  const envFilter = orderEnvFilter ? orderEnvFilter.value : 'all';
   const statusFilter = orderStatusFilter.value;
   const q = orderSearch.value.trim().toLowerCase();
 
   const filtered = liveOrders.filter((o) => {
+    const rowEnv = String(o.environment || 'test').toLowerCase();
+    if (envFilter !== 'all' && rowEnv !== envFilter) return false;
     if (statusFilter !== 'all' && (o.payment_status || 'pending') !== statusFilter) return false;
     if (q) {
       const hay = `${o.reference || ''} ${o.customer_name || ''} ${o.customer_email || ''} ${o.city || ''} ${o.country || ''}`.toLowerCase();
@@ -1223,14 +1515,16 @@ ordersList.addEventListener('keydown', (e) => {
   openOrderDetail(row.dataset.orderRef);
 });
 
+if (orderEnvFilter) orderEnvFilter.addEventListener('change', renderOrders);
 orderStatusFilter.addEventListener('change', renderOrders);
 orderSearch.addEventListener('input', renderOrders);
-refreshOrdersBtn.addEventListener('click', fetchOrders);
+refreshOrdersBtn.addEventListener('click', () => fetchOrders(true));
 
 function enterDashboard() {
   loginSection.hidden = true;
   dashboardSection.hidden = false;
   signOutBtn.hidden = false;
+  lastActivityAt = Date.now();
   updateRoleWarning();
   switchView('orders');
   clearInterval(refreshIntervalId);
@@ -1240,7 +1534,7 @@ function enterDashboard() {
   syncCategoryControls(true);
   fetchStoreSettings();
   fetchInventory();
-  fetchOrders();
+  fetchOrders(true);
   if (topStatusText) topStatusText.textContent = session?.user?.email ? `Signed in as ${session.user.email}` : 'Authenticated session active';
 }
 

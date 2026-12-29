@@ -34,9 +34,11 @@ const STORE_CONFIG = {
   }
 };
 
-const CLOTHING_SUBS = ['T-shirts', 'Hoodies', 'Sweatshirts', 'Jeans', 'Trousers', 'Shorts', 'Jackets', 'Tracksuits'];
-const SNEAKER_SUBS = ['Lifestyle', 'Running', 'Basketball', 'Casual', 'High-top', 'Low-top'];
+const CLOTHING_SUBS = ['Jackets', 'Shirts', 'T-shirts', 'Hoodies', 'Sweatshirts', 'Jeans', 'Trousers', 'Shorts', 'Tracksuits'];
+const SNEAKER_SUBS = ['Sneakers', 'Lifestyle', 'Running', 'Basketball', 'Casual', 'High-top', 'Low-top', 'Skate', 'Slides', 'Boots'];
 const CLOTHING_SIZES = ['XS', 'S', 'M', 'L', 'XL', 'XXL'];
+const WAIST_SIZES = ['28', '29', '30', '31', '32', '33', '34', '36', '38', '40', '42'];
+const UK_SIZES = ['UK 6', 'UK 6.5', 'UK 7', 'UK 7.5', 'UK 8', 'UK 8.5', 'UK 9', 'UK 9.5', 'UK 10', 'UK 10.5', 'UK 11', 'UK 12'];
 const SNEAKER_SIZES = ['EU 36', 'EU 37', 'EU 38', 'EU 39', 'EU 40', 'EU 41', 'EU 42', 'EU 43', 'EU 44', 'EU 45', 'EU 46'];
 
 const COUNTRY_GROUPS = {
@@ -124,7 +126,7 @@ function toCustomerMessage(err, context = 'checkout') {
   if (/too many checkout attempts/i.test(raw)) {
     return raw;
   }
-  if (/is currently sold out|is unavailable for|limited drop \(maximum|maximum 50 units/i.test(raw)) {
+  if (/is currently sold out|is unavailable for|limited drop \(maximum|maximum 50 units|currently in stock/i.test(raw)) {
     return raw;
   }
   if (/missing required customer|valid email address|positive whole number|cart must contain|international orders/i.test(raw)) {
@@ -223,6 +225,30 @@ function fmt(usdAmount, forceCurrency = null) {
 
 function fmtNgn(ngnAmount) {
   return `₦${Math.round(Number(ngnAmount) || 0).toLocaleString()}`;
+}
+
+function getProductPriceNgn(product) {
+  if (product && product.priceNgn != null && Number(product.priceNgn) > 0) {
+    return Math.round(Number(product.priceNgn));
+  }
+  const rateNgn = Number(STORE_CONFIG.currencies.NGN.rate) || 1600;
+  return Math.round((Number(product?.price) || 0) * rateNgn);
+}
+
+function getItemUnitPriceNgn(item) {
+  if (item && item.unitPriceNgn != null && Number(item.unitPriceNgn) > 0) {
+    return Math.round(Number(item.unitPriceNgn));
+  }
+  const rateNgn = Number(STORE_CONFIG.currencies.NGN.rate) || 1600;
+  return Math.round((Number(item?.unitPrice) || 0) * rateNgn);
+}
+
+function fmtFromNgn(ngnAmount, forceCurrency = null) {
+  const code = forceCurrency || state.currency;
+  if (code === 'NGN') return fmtNgn(ngnAmount);
+  const rateNgn = Number(STORE_CONFIG.currencies.NGN.rate) || 1600;
+  const usdAmount = Number(ngnAmount || 0) / rateNgn;
+  return fmt(usdAmount, code);
 }
 
 // DOM Elements
@@ -437,7 +463,7 @@ function buildProductCardHTML(p) {
           .map((sz) => {
             const ok = p.availableSizes.includes(sz);
             const safeSz = escapeHtml(sz);
-            const shortLabel = escapeHtml(sz.replace('EU ', ''));
+            const shortLabel = escapeHtml(sz.replace(/^(EU|UK)\s+/, '$1 '));
             return `<button type="button" class="qs-btn" data-quick-add-id="${safeId}" data-quick-add-size="${safeSz}" ${ok ? '' : 'disabled'} aria-label="Add ${safeName} size ${safeSz}">${shortLabel}</button>`;
           })
           .join('')}
@@ -450,6 +476,11 @@ function buildProductCardHTML(p) {
     ? '<span class="product-status-note">Limited</span>'
     : '';
 
+  const priceNgn = getProductPriceNgn(p);
+  const cmpHtml = p.compareAtPriceNgn && p.compareAtPriceNgn > priceNgn
+    ? `<span class="price-compare">${escapeHtml(fmtFromNgn(p.compareAtPriceNgn))}</span> `
+    : '';
+
   return `
     <article class="product-card" data-product-id="${safeId}">
       <div class="product-media" data-open-detail="${safeId}">
@@ -460,7 +491,7 @@ function buildProductCardHTML(p) {
       </div>
       <button type="button" class="product-title-btn" data-open-detail="${safeId}">${safeName}</button>
       <div class="product-bottom-row">
-        <span class="product-price">${escapeHtml(fmt(p.price))}</span>
+        <span class="product-price">${cmpHtml}${escapeHtml(fmtFromNgn(priceNgn))}</span>
         ${statusNote}
       </div>
     </article>
@@ -485,11 +516,21 @@ function syncFilterOptions() {
   state.subCategory = subs.includes(prevSub) ? prevSub : 'all';
   subCategorySelect.value = state.subCategory;
 
-  const sizes = isSneakersTab
-    ? SNEAKER_SIZES
+  const baseSizes = isSneakersTab
+    ? [...UK_SIZES, ...SNEAKER_SIZES]
     : isClothingTab
-    ? CLOTHING_SIZES
-    : [...CLOTHING_SIZES, ...SNEAKER_SIZES];
+    ? [...CLOTHING_SIZES, ...WAIST_SIZES]
+    : [...CLOTHING_SIZES, ...WAIST_SIZES, ...UK_SIZES, ...SNEAKER_SIZES];
+
+  // If live products are loaded, narrow filter dropdown to sizes actually offered across matching department
+  const scopedProds = PRODUCTS.filter((p) =>
+    isSneakersTab ? p.category === 'sneakers' : isClothingTab ? p.category === 'clothing' : true
+  );
+  const liveSizesSet = new Set();
+  scopedProds.forEach((p) => (p.availableSizes || []).forEach((s) => liveSizesSet.add(s)));
+  const sizes = liveSizesSet.size > 0
+    ? baseSizes.filter((s) => liveSizesSet.has(s)).concat(Array.from(liveSizesSet).filter((s) => !baseSizes.includes(s)))
+    : (isSneakersTab ? [...UK_SIZES.filter((s) => !s.includes('.5')), ...SNEAKER_SIZES] : CLOTHING_SIZES);
 
   const prevSize = state.size;
   sizeFilterSelect.innerHTML =
@@ -519,15 +560,15 @@ function getFilteredProducts() {
 
     if (state.search.trim()) {
       const q = state.search.trim().toLowerCase();
-      const hay = `${p.sku} ${p.name} ${p.category} ${p.subCategory} ${p.specs} ${p.desc} ${p.colors.join(' ')}`.toLowerCase();
+      const hay = `${p.sku} ${p.name} ${p.category} ${p.subCategory} ${p.material || ''} ${p.countryOfOrigin || ''} ${p.specs} ${p.desc} ${p.colors.join(' ')}`.toLowerCase();
       if (!hay.includes(q)) return false;
     }
 
     return true;
   });
 
-  if (state.sort === 'price-asc') list.sort((a, b) => a.price - b.price);
-  else if (state.sort === 'price-desc') list.sort((a, b) => b.price - a.price);
+  if (state.sort === 'price-asc') list.sort((a, b) => getProductPriceNgn(a) - getProductPriceNgn(b));
+  else if (state.sort === 'price-desc') list.sort((a, b) => getProductPriceNgn(b) - getProductPriceNgn(a));
   else if (state.sort === 'newest') list.sort((a, b) => (b.edits.includes('new') ? 1 : 0) - (a.edits.includes('new') ? 1 : 0) || a.order - b.order);
   else list.sort((a, b) => a.order - b.order);
 
@@ -763,13 +804,58 @@ function openProductDetail(productId) {
 
   const avail = getAvailabilityLabel(product.availability);
   modalCategory.textContent = `${product.sku} · ${product.subCategory}`;
-  modalStockStatus.textContent = avail.text;
+  const lowStockHint = product.availability !== 'sold-out' && product.stockQty != null && product.stockQty > 0 && product.stockQty <= 5
+    ? ` · ${product.stockQty} left`
+    : '';
+  modalStockStatus.textContent = `${avail.text}${lowStockHint}`;
   modalStockStatus.className = `stock-pill avail-dot ${avail.cls}`;
 
+  const priceNgn = getProductPriceNgn(product);
   modalTitle.textContent = product.name;
-  modalPrice.textContent = fmt(product.price);
+  modalPrice.textContent = '';
+  if (product.compareAtPriceNgn && product.compareAtPriceNgn > priceNgn) {
+    const cmpSpan = document.createElement('span');
+    cmpSpan.className = 'price-compare';
+    cmpSpan.textContent = fmtFromNgn(product.compareAtPriceNgn);
+    modalPrice.appendChild(cmpSpan);
+    modalPrice.appendChild(document.createTextNode(' '));
+  }
+  modalPrice.appendChild(document.createTextNode(fmtFromNgn(priceNgn)));
+  if (product.vatIncluded) {
+    const vatSpan = document.createElement('span');
+    vatSpan.className = 'vat-note';
+    vatSpan.textContent = ' · VAT included';
+    modalPrice.appendChild(vatSpan);
+  }
+
   modalDesc.textContent = product.desc;
-  modalSpecs.textContent = product.specs;
+
+  // Build structured garment & footwear specification block safely via DOM nodes
+  modalSpecs.textContent = '';
+  const specRows = [];
+  if (product.material) specRows.push(['Material', product.material]);
+  if (product.specs) specRows.push(['Details', product.specs]);
+  if (product.careInstructions) specRows.push(['Care', product.careInstructions]);
+  if (product.countryOfOrigin) specRows.push(['Origin', product.countryOfOrigin]);
+  if (product.returnPolicy) specRows.push(['Returns', product.returnPolicy]);
+
+  if (!specRows.length) {
+    modalSpecs.hidden = true;
+  } else if (specRows.length === 1 && specRows[0][0] === 'Details') {
+    modalSpecs.textContent = specRows[0][1];
+    modalSpecs.hidden = false;
+  } else {
+    specRows.forEach(([label, val]) => {
+      const line = document.createElement('div');
+      line.className = 'modal-spec-line';
+      const strong = document.createElement('strong');
+      strong.textContent = `${label}: `;
+      line.appendChild(strong);
+      line.appendChild(document.createTextNode(val));
+      modalSpecs.appendChild(line);
+    });
+    modalSpecs.hidden = false;
+  }
 
   selectedColorLabel.textContent = state.modalColor;
   modalColorOptions.innerHTML = product.colors
@@ -779,7 +865,14 @@ function openProductDetail(productId) {
     })
     .join('');
 
-  sizeSystemLabel.textContent = product.category === 'sneakers' ? 'EU 36–46' : 'XS–XXL';
+  const sysLabels = {
+    Alpha: 'Alpha (XS–XXL)',
+    'Waist (inches)': 'Waist (inches)',
+    UK: 'UK Footwear',
+    EU: 'EU 36–46',
+    'One Size': 'One Size'
+  };
+  sizeSystemLabel.textContent = sysLabels[product.sizeSystem] || (product.category === 'sneakers' ? 'UK / EU Footwear' : 'XS–XXL');
   sizeErrorMsg.hidden = true;
 
   modalSizeOptions.innerHTML = product.allSizes
@@ -801,7 +894,7 @@ function openProductDetail(productId) {
       <button type="button" class="related-card" data-related-id="${escapeHtml(r.id)}">
         <img src="${escapeHtml(sanitizeUrl(r.images[0]))}" alt="${escapeHtml(r.name)}" loading="lazy" />
         <span>${escapeHtml(r.name)}</span>
-        <strong>${escapeHtml(fmt(r.price))}</strong>
+        <strong>${escapeHtml(fmtFromNgn(getProductPriceNgn(r)))}</strong>
       </button>
     `
     )
@@ -863,10 +956,14 @@ modalCloseBtn.addEventListener('click', closeProductDetail);
 productModal.addEventListener('click', (e) => { if (e.target === productModal) closeProductDetail(); });
 
 function maxAllowedQtyForProduct(product) {
-  return product && product.availability === 'limited' ? MAX_QTY_LIMITED : MAX_QTY_REGULAR;
+  const baseCap = product && product.availability === 'limited' ? MAX_QTY_LIMITED : MAX_QTY_REGULAR;
+  if (product && product.stockQty != null && Number.isFinite(Number(product.stockQty)) && Number(product.stockQty) > 0) {
+    return Math.min(baseCap, Math.floor(Number(product.stockQty)));
+  }
+  return baseCap;
 }
 
-// Reconcile Saved Bag Against Live Products (Refresh Prices + Drop Unavailable + Sanitize Image URLs)
+// Reconcile Saved Bag Against Live Products (Refresh NGN Prices + Drop Unavailable + Sanitize Image URLs)
 function reconcileCartWithLiveProducts() {
   if (!state.cart.length) return;
   const prodMap = new Map(PRODUCTS.map((p) => [p.id, p]));
@@ -885,7 +982,8 @@ function reconcileCartWithLiveProducts() {
       continue;
     }
 
-    if (Number(item.unitPrice) !== Number(live.price)) {
+    const liveUnitNgn = getProductPriceNgn(live);
+    if (getItemUnitPriceNgn(item) !== liveUnitNgn) {
       priceUpdated = true;
     }
 
@@ -898,6 +996,8 @@ function reconcileCartWithLiveProducts() {
       size: item.size,
       color: item.color,
       unitPrice: Number(live.price),
+      unitPriceNgn: liveUnitNgn,
+      stockQty: live.stockQty,
       availability: live.availability,
       image: sanitizeUrl(live.images[0]),
       qty: cappedQty
@@ -921,15 +1021,17 @@ function reconcileCartWithLiveProducts() {
 function addToCart(product, size, color, qty) {
   const variantKey = `${product.id}__${size}__${color}`;
   const maxQty = maxAllowedQtyForProduct(product);
+  const unitPriceNgn = getProductPriceNgn(product);
   const existing = state.cart.find((item) => item.key === variantKey);
   if (existing) {
     if (existing.qty + qty > maxQty) {
       existing.qty = maxQty;
-      showToast(`Maximum ${maxQty} units allowed per order for ${product.name}.`);
+      showToast(`Maximum ${maxQty} unit(s) available for ${product.name}.`);
     } else {
       existing.qty += qty;
       showToast(`Added ${product.name} (${size}) to bag.`);
     }
+    existing.unitPriceNgn = unitPriceNgn;
   } else {
     state.cart.push({
       key: variantKey,
@@ -938,6 +1040,8 @@ function addToCart(product, size, color, qty) {
       size,
       color,
       unitPrice: Number(product.price),
+      unitPriceNgn,
+      stockQty: product.stockQty,
       availability: product.availability,
       image: sanitizeUrl(product.images[0]),
       qty: Math.min(qty, maxQty)
@@ -978,7 +1082,7 @@ function calculateNgnTotals() {
   let totalQty = 0;
   let subtotalNgn = 0;
   for (const item of state.cart) {
-    const unitPriceNgn = Math.round(Number(item.unitPrice) * rateNgn);
+    const unitPriceNgn = getItemUnitPriceNgn(item);
     subtotalNgn += unitPriceNgn * item.qty;
     totalQty += item.qty;
   }
@@ -1023,15 +1127,17 @@ function calculateDisplayTotals() {
       thresholdStr: fmtNgn(ngn.freeThresholdNgn),
       remainingStr: fmtNgn(Math.max(0, ngn.freeThresholdNgn - ngn.discountedSubtotalNgn)),
       progressPct: ngn.freeThresholdNgn > 0 ? Math.min(100, Math.round((ngn.discountedSubtotalNgn / ngn.freeThresholdNgn) * 100)) : 0,
-      lineTotalStr: (item) => fmtNgn(Math.round(Number(item.unitPrice) * ngn.rateNgn) * item.qty)
+      lineTotalStr: (item) => fmtNgn(getItemUnitPriceNgn(item) * item.qty)
     };
   }
 
   const cur = STORE_CONFIG.currencies[state.currency] || STORE_CONFIG.currencies.USD;
+  const rateNgn = Number(STORE_CONFIG.currencies.NGN.rate) || 1600;
   let totalQty = 0;
   let subtotalConv = 0;
   for (const item of state.cart) {
-    const unitConv = Math.round(Number(item.unitPrice) * cur.rate);
+    const itemUsd = getItemUnitPriceNgn(item) / rateNgn;
+    const unitConv = Math.round(itemUsd * cur.rate);
     subtotalConv += unitConv * item.qty;
     totalQty += item.qty;
   }
@@ -1059,7 +1165,7 @@ function calculateDisplayTotals() {
     thresholdStr: f(thresholdConv),
     remainingStr: f(Math.max(0, thresholdConv - discountedConv)),
     progressPct: thresholdConv > 0 ? Math.min(100, Math.round((discountedConv / thresholdConv) * 100)) : 0,
-    lineTotalStr: (item) => f(Math.round(Number(item.unitPrice) * cur.rate) * item.qty)
+    lineTotalStr: (item) => f(Math.round((getItemUnitPriceNgn(item) / rateNgn) * cur.rate) * item.qty)
   };
 }
 
@@ -1235,7 +1341,7 @@ function renderOrderReview() {
 
   reviewItemsList.innerHTML = state.cart
     .map((item) => {
-      const unitNgn = Math.round(Number(item.unitPrice) * ngn.rateNgn);
+      const unitNgn = getItemUnitPriceNgn(item);
       const lineNgn = unitNgn * item.qty;
       return `
       <div class="review-line">
@@ -1501,7 +1607,7 @@ async function verifyPaystackTransaction(reference, clientAbandoned = false) {
             size: c.size,
             color: c.color,
             qty: c.qty,
-            lineTotalNgn: Math.round(c.unitPrice * rateNgn) * c.qty
+            lineTotalNgn: getItemUnitPriceNgn(c) * c.qty
           }))
         };
       }
@@ -1737,7 +1843,7 @@ function buildOrderSummaryText() {
   ];
 
   state.cart.forEach((item, index) => {
-    const unitNgn = Math.round(Number(item.unitPrice) * ngn.rateNgn);
+    const unitNgn = getItemUnitPriceNgn(item);
     const lineNgn = unitNgn * item.qty;
     lines.push(`${index + 1}. ${item.name}`);
     lines.push(`   Size: ${item.size} | Colour: ${item.color}`);
@@ -2007,23 +2113,62 @@ function mapSupabaseProduct(row, idx) {
     ? row.images.map((u) => sanitizeUrl(String(u)))
     : ['./public/brand/studio/aw01-obsidian.jpg'];
 
+  const catLower = String(row.category || '').toLowerCase();
+  const isSneakerOrFootwear = catLower === 'sneakers' || catLower === 'footwear';
+
+  let normAvail = String(row.availability || 'in-stock').toLowerCase().replace(/_/g, '-');
+  if (normAvail === 'low-stock') normAvail = 'limited';
+  const stockQty = row.stock_qty != null && row.stock_qty !== '' ? Number(row.stock_qty) : null;
+  if (stockQty != null && Number.isFinite(stockQty) && stockQty <= 0) {
+    normAvail = 'sold-out';
+  }
+
+  const availSizes = Array.isArray(row.available_sizes) ? row.available_sizes.map(String) : [];
+  let sizeSystem = row.size_system ? String(row.size_system) : '';
+  if (!sizeSystem) {
+    const firstSz = String(availSizes[0] || (row.all_sizes && row.all_sizes[0]) || '').toUpperCase();
+    if (isSneakerOrFootwear) sizeSystem = /^UK\b/.test(firstSz) ? 'UK' : 'EU';
+    else if (/^\d{2}$/.test(firstSz)) sizeSystem = 'Waist (inches)';
+    else sizeSystem = 'Alpha';
+  }
+
+  const defaultAllSizes =
+    sizeSystem === 'Waist (inches)'
+      ? ['28', '30', '32', '34', '36', '38', '40']
+      : sizeSystem === 'UK'
+        ? ['UK 6', 'UK 7', 'UK 8', 'UK 9', 'UK 10', 'UK 11', 'UK 12']
+        : sizeSystem === 'One Size'
+          ? ['ONE SIZE']
+          : isSneakerOrFootwear
+            ? SNEAKER_SIZES.slice(2, 10)
+            : CLOTHING_SIZES;
+
   return {
     id: String(row.id),
     sku: String(row.sku || `AW—${String(idx + 1).padStart(3, '0')}`),
     name: String(row.name || 'Untitled Piece'),
-    category: row.category === 'sneakers' ? 'sneakers' : 'clothing',
-    subCategory: String(row.sub_category || (row.category === 'sneakers' ? 'Low-top' : 'T-shirts')),
+    category: isSneakerOrFootwear ? 'sneakers' : 'clothing',
+    subCategory: String(row.sub_category || (isSneakerOrFootwear ? 'Sneakers' : 'T-shirts')),
     edits: Array.isArray(row.edits) ? row.edits.map(String) : [],
     lookbook: Boolean(row.lookbook),
     price: Number(row.price) || 0,
+    priceNgn: row.price_ngn != null && Number(row.price_ngn) > 0 ? Math.round(Number(row.price_ngn)) : null,
+    compareAtPriceNgn: row.compare_at_price_ngn != null && Number(row.compare_at_price_ngn) > 0 ? Math.round(Number(row.compare_at_price_ngn)) : null,
+    vatIncluded: row.vat_included == null ? true : Boolean(row.vat_included),
+    stockQty: stockQty != null && Number.isFinite(stockQty) ? stockQty : null,
+    sizeSystem,
+    material: String(row.material || ''),
+    careInstructions: String(row.care_instructions || ''),
+    countryOfOrigin: String(row.country_of_origin || ''),
+    returnPolicy: String(row.return_policy || ''),
     badge: String(row.badge || ''),
     badgeType: String(row.badge_type || ''),
-    availability: String(row.availability || 'in-stock'),
-    colors: Array.isArray(row.colors) && row.colors.length ? row.colors.map(String) : ['Noir'],
+    availability: normAvail,
+    colors: Array.isArray(row.colors) && row.colors.length ? row.colors.map(String) : ['Black'],
     allSizes: Array.isArray(row.all_sizes) && row.all_sizes.length
       ? row.all_sizes.map(String)
-      : (row.category === 'sneakers' ? SNEAKER_SIZES.slice(2, 10) : CLOTHING_SIZES),
-    availableSizes: Array.isArray(row.available_sizes) ? row.available_sizes.map(String) : [],
+      : defaultAllSizes,
+    availableSizes: normAvail === 'sold-out' ? [] : availSizes,
     specs: String(row.specs || ''),
     images: rawImages,
     desc: String(row.description || ''),

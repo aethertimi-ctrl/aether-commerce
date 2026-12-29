@@ -1,1 +1,1 @@
-id,sku,name,price_usd,category,sub_category,availability,badge,badge_type,available_sizes,edits,colors,specs,description,photo_1,photo_2,photo_3,lookbook,sort_order
+id,sku,name,price_ngn,category,sub_category,availability,badge,badge_type,available_sizes,edits,colors,specs,description,photo_1,photo_2,photo_3,lookbook,sort_order,compare_at_price_ngn,vat_included,stock_qty,size_system,material,care_instructions,country_of_origin,return_policy

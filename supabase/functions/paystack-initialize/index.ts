@@ -224,9 +224,10 @@ Deno.serve(async (req) => {
 
     // 5. Load live products & store_settings from Supabase BEFORE consuming email rate-limit quota
     //    so invalid cart/promo spam cannot lock out a real buyer's email address.
+    //    Select * on products so it works both before and after Migration 006 adds price_ngn & stock_qty.
     const uniqueIds = Array.from(new Set(requestedItems.map((i) => i.id)));
     const [prodRes, settingsRes] = await Promise.all([
-      supabase.from('products').select('id, sku, name, price, availability, colors, available_sizes').in('id', uniqueIds),
+      supabase.from('products').select('*').in('id', uniqueIds),
       supabase.from('store_settings').select('*').eq('id', 'default').maybeSingle()
     ]);
 
@@ -257,10 +258,20 @@ Deno.serve(async (req) => {
       if (!dbProd) {
         return jsonResponse({ error: `Unknown product ID: ${reqItem.id}` }, 400);
       }
-      if (dbProd.availability === 'sold-out') {
+      const availNorm = String(dbProd.availability || '').toLowerCase().replace(/_/g, '-');
+      if (availNorm === 'sold-out') {
         return jsonResponse({ error: `"${dbProd.name}" is currently sold out.` }, 400);
       }
-      if (dbProd.availability === 'limited' && reqItem.qty > MAX_QTY_LIMITED_DROP) {
+      if (dbProd.stock_qty != null) {
+        const stockQty = Number(dbProd.stock_qty);
+        if (Number.isFinite(stockQty) && stockQty <= 0) {
+          return jsonResponse({ error: `"${dbProd.name}" is currently sold out.` }, 400);
+        }
+        if (Number.isFinite(stockQty) && reqItem.qty > stockQty) {
+          return jsonResponse({ error: `Only ${stockQty} unit(s) of "${dbProd.name}" currently in stock.` }, 400);
+        }
+      }
+      if (availNorm === 'limited' && reqItem.qty > MAX_QTY_LIMITED_DROP) {
         return jsonResponse({ error: `"${dbProd.name}" is a Limited Drop (maximum ${MAX_QTY_LIMITED_DROP} units per order).` }, 400);
       }
       const availSizes: string[] = Array.isArray(dbProd.available_sizes) ? dbProd.available_sizes : [];
@@ -272,12 +283,18 @@ Deno.serve(async (req) => {
         return jsonResponse({ error: `Colour "${reqItem.color}" is unavailable for "${dbProd.name}".` }, 400);
       }
 
-      const unitPriceUsd = Number(dbProd.price);
-      if (!Number.isFinite(unitPriceUsd) || unitPriceUsd <= 0) {
-        return jsonResponse({ error: `Invalid server price for "${dbProd.name}".` }, 500);
+      // Prefer native price_ngn when set (27-column NGN template); fall back to USD price * rateNgn
+      const directPriceNgn = dbProd.price_ngn != null ? Number(dbProd.price_ngn) : NaN;
+      let unitPriceNgn = 0;
+      if (Number.isFinite(directPriceNgn) && directPriceNgn > 0) {
+        unitPriceNgn = Math.round(directPriceNgn);
+      } else {
+        const unitPriceUsd = Number(dbProd.price);
+        if (!Number.isFinite(unitPriceUsd) || unitPriceUsd <= 0) {
+          return jsonResponse({ error: `Invalid server price for "${dbProd.name}".` }, 500);
+        }
+        unitPriceNgn = Math.round(unitPriceUsd * rateNgn);
       }
-
-      const unitPriceNgn = Math.round(unitPriceUsd * rateNgn);
       const lineTotalNgn = unitPriceNgn * reqItem.qty;
       subtotalNgn += lineTotalNgn;
 

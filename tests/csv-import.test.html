@@ -148,7 +148,48 @@
     check('New product created with derived id aw-200', np && np.id === 'aw-200' && r.products[0].action === 'create', allMsgs(r));
     check('New product sizes canonical order S,M', np && np.available_sizes.join(',') === 'S,M');
     check('New product sort_order defaults after existing max', np && np.sort_order === 3);
-    check('Payload has all 18 columns', np && Object.keys(np).length === 18, np && Object.keys(np).join(','));
+    check('Payload has all 27 columns', np && Object.keys(np).length === 27, np && Object.keys(np).join(','));
+
+    // 8. Official 27-column NGN template tests (Clothing/Footwear, Shirts/Sneakers, in_stock, | lists, Alpha/Waist/UK, 32-40 range, storage filename auto-match)
+    const H27 = 'id,sku,name,price_ngn,category,sub_category,availability,badge,badge_type,available_sizes,edits,colors,specs,description,photo_1,photo_2,photo_3,lookbook,sort_order,compare_at_price_ngn,vat_included,stock_qty,size_system,material,care_instructions,country_of_origin,return_policy';
+    const storageMap = new Map([
+      ['aw-jkt-001.jpg', 'https://hppecblnxqimtlyarqva.supabase.co/storage/v1/object/public/product-images/AW-JKT-001.jpg'],
+      ['aw-sht-001.jpg', 'https://hppecblnxqimtlyarqva.supabase.co/storage/v1/object/public/product-images/AW-SHT-001.jpg'],
+      ['aw-snk-002.jpg', 'https://hppecblnxqimtlyarqva.supabase.co/storage/v1/object/public/product-images/AW-SNK-002.jpg'],
+      ['aw-jns-004.jpg', 'https://hppecblnxqimtlyarqva.supabase.co/storage/v1/object/public/product-images/AW-JNS-004.jpg']
+    ]);
+
+    const csv27 = [
+      H27,
+      '1,AW-JKT-001,Distressed Denim Trucker Jacket,95000,Clothing,Jackets,in_stock,NEW,noir,S|M|L|XL,new|outerwear,Washed black,Button front; cross patches,"Washed black denim jacket.",AW-JKT-001.jpg,,,FALSE,1,115000,TRUE,8,Alpha,Denim,Wash cold,Nigeria,7-day size exchange',
+      '2,AW-SHT-001,Ksubi Camp Collar Shirt,62000,Clothing,Shirts,in_stock,,,S-XL,,Black|Light blue|White,Short sleeves; camp collar,Relaxed camp collar shirt.,AW-SHT-001.jpg,,,,2,,TRUE,10,Alpha,Cotton,,,',
+      '5,AW-SNK-002,Lanvin Curb Sneakers,185000,Footwear,Sneakers,limited,LIMITED,oxide,7-10,sneakers,Black|White,Chunky sole,Bold chunky sneaker.,AW-SNK-002.jpg,,,,5,,TRUE,4,UK,Leather & mesh,,,',
+      '13,AW-JNS-004,DNZ Baggy Ripped Jeans Blue,68000,Clothing,Jeans,in_stock,,,32-40,,Blue,Five pockets; baggy fit,"Faded blue baggy jeans, waist 32 to 40.",AW-JNS-004.jpg,,,,13,,TRUE,15,Waist (inches),Denim,,Turkey,'
+    ].join('\n');
+
+    r = AetherCsv.buildImport(csv27, [], { rateNgn: 1600, storageFiles: storageMap });
+    check('#8 all 4 NGN 27-col template rows accepted', r.products.length === 4 && r.rowErrors.length === 0 && r.fileErrors.length === 0, allMsgs(r) || JSON.stringify(r.fileErrors));
+    const pJkt = r.products[0] && r.products[0].payload;
+    const pSht = r.products[1] && r.products[1].payload;
+    const pSnk = r.products[2] && r.products[2].payload;
+    const pJns = r.products[3] && r.products[3].payload;
+    check('#8 Jacket NGN price, compare_at, stock_qty & storage filename resolved',
+      pJkt && pJkt.price_ngn === 95000 && pJkt.compare_at_price_ngn === 115000 && pJkt.stock_qty === 8 &&
+      pJkt.images[0].endsWith('/AW-JKT-001.jpg') && pJkt.availability === 'in-stock');
+    check('#8 Shirt sub_category Shirts, pipe colors & S-XL range expanded',
+      pSht && pSht.sub_category === 'Shirts' && pSht.colors.join(',') === 'Black,Light blue,White' &&
+      pSht.available_sizes.join(',') === 'S,M,L,XL');
+    check('#8 Footwear/Sneakers with UK 7-10 range expanded',
+      pSnk && pSnk.category === 'footwear' && pSnk.sub_category === 'Sneakers' &&
+      pSnk.size_system === 'UK' && pSnk.available_sizes.join(',') === 'UK 7,UK 8,UK 9,UK 10');
+    check('#8 Waist (inches) 32-40 range expanded to even sizes 32..40 + Turkey origin',
+      pJns && pJns.size_system === 'Waist (inches)' && pJns.available_sizes.join(',') === '32,34,36,38,40' &&
+      pJns.country_of_origin === 'Turkey' && pJns.material === 'Denim');
+
+    // Export round-trip check
+    const exported = AetherCsv.exportProductsToCsv(r.products.map((x) => x.payload), 1600);
+    const reimported = AetherCsv.buildImport(exported, [], { rateNgn: 1600 });
+    check('#8 27-col CSV export round-trips cleanly', reimported.products.length === 4 && reimported.rowErrors.length === 0, allMsgs(reimported));
 
     document.getElementById('out').textContent = out.join('\n');
     const summary = document.getElementById('summary');

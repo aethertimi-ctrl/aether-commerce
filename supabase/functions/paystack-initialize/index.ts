@@ -13,6 +13,7 @@ const corsHeaders = {
 };
 
 const DEFAULT_STOREFRONT_URL = 'https://aethertimi-ctrl.github.io/aether-commerce/';
+const FREE_DELIVERY_THRESHOLD_NGN = 300000;
 
 const AFRICAN_COUNTRIES_EXCL_NIGERIA = new Set([
   'algeria', 'angola', 'benin', 'botswana', 'burkina faso', 'burundi',
@@ -43,8 +44,6 @@ function jsonResponse(payload: unknown, status = 200, extraHeaders: Record<strin
   });
 }
 
-// Prefer Cloudflare-injected cf-connecting-ip; if falling back to x-forwarded-for,
-// use the rightmost proxy-appended entry rather than client-spoofable leftmost entries.
 function getClientIp(req: Request): string {
   const cfIp = req.headers.get('cf-connecting-ip');
   if (cfIp && cfIp.trim()) return cfIp.trim();
@@ -155,13 +154,11 @@ Deno.serve(async (req) => {
       callback_url
     } = body;
 
-    // 1. Validate callback_url against strict storefront origin allowlist
     const cbCheck = validateCallbackUrl(callback_url, isTestMode);
     if (!cbCheck.ok) {
       return jsonResponse({ error: cbCheck.error }, 400);
     }
 
-    // 2. Validate required customer fields
     const cleanName = String(customer_name || '').trim().slice(0, 140);
     const cleanEmail = String(customer_email || '').trim().toLowerCase().slice(0, 200);
     const cleanPhone = String(customer_phone || '').trim().slice(0, 40);
@@ -179,7 +176,6 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: 'Cart must contain between 1 and 50 line items.' }, 400);
     }
 
-    // 3. Validate country matches delivery zone & enforce International = WhatsApp only
     const expectedZone = expectedZoneForCountry(cleanCountry);
     if (expectedZone === 'international' || delivery_zone === 'international') {
       return jsonResponse({
@@ -192,7 +188,6 @@ Deno.serve(async (req) => {
       }, 400);
     }
 
-    // 4. Validate each line item & aggregate duplicate (id, size, color) rows so qty caps cannot be bypassed
     const aggregatedMap = new Map<string, { id: string; size: string; color: string; qty: number }>();
     for (const raw of items) {
       const id = String(raw?.id || '').trim();
@@ -222,9 +217,6 @@ Deno.serve(async (req) => {
 
     const supabase = createClient(supabaseUrl, serviceRoleKey);
 
-    // 5. Load live products & store_settings from Supabase BEFORE consuming email rate-limit quota
-    //    so invalid cart/promo spam cannot lock out a real buyer's email address.
-    //    Select * on products so it works both before and after Migration 006 adds price_ngn & stock_qty.
     const uniqueIds = Array.from(new Set(requestedItems.map((i) => i.id)));
     const [prodRes, settingsRes] = await Promise.all([
       supabase.from('products').select('*').in('id', uniqueIds),
@@ -241,13 +233,13 @@ Deno.serve(async (req) => {
     const productMap = new Map((prodRes.data || []).map((p) => [p.id, p]));
     const s = settingsRes.data || {};
     const rateNgn = Number(s.rate_ngn ?? 1600);
+    const feeLocalUsd = Number(s.delivery_local_usd ?? 6);
     const feeAfricaUsd = Number(s.delivery_africa_usd ?? 18);
 
     if (!Number.isFinite(rateNgn) || rateNgn <= 0) {
       return jsonResponse({ error: 'Invalid server exchange rate configuration.' }, 500);
     }
 
-    // 6. Authoritatively validate inventory & compute NGN totals on the server
     let subtotalNgn = 0;
     const verifiedItems: Array<Record<string, unknown>> = [];
 
@@ -281,7 +273,6 @@ Deno.serve(async (req) => {
         return jsonResponse({ error: `Colour "${reqItem.color}" is unavailable for "${dbProd.name}".` }, 400);
       }
 
-      // Prefer native price_ngn when set (27-column NGN template); fall back to USD price * rateNgn
       const directPriceNgn = dbProd.price_ngn != null ? Number(dbProd.price_ngn) : NaN;
       let unitPriceNgn = 0;
       if (Number.isFinite(directPriceNgn) && directPriceNgn > 0) {
@@ -308,7 +299,6 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Enforce first-order-only rule for AETHER10 (case-insensitive email, same env, paid orders only)
     if (cleanPromo === 'AETHER10') {
       const { data: alreadyOrdered, error: promoErr } = await supabase.rpc('has_paid_order', {
         p_email: cleanEmail,
@@ -325,7 +315,6 @@ Deno.serve(async (req) => {
       }
     }
 
-    // 7. Cross-instance rate limit (checked after cart & promo validation to prevent invalid-payload email lockout)
     const clientIp = getClientIp(req);
     const { data: rlData, error: rlErr } = await supabase.rpc('check_checkout_rate_limit', {
       p_ip: clientIp,
@@ -354,9 +343,10 @@ Deno.serve(async (req) => {
     const discountNgn = Math.round(subtotalNgn * discountRate);
     const discountedSubtotalNgn = Math.max(0, subtotalNgn - discountNgn);
 
-    // Free delivery strictly for Nigeria (local); Africa (DHL Africa) stays location-priced
-    const isFreeDelivery = expectedZone === 'local';
-    const deliveryNgn = isFreeDelivery ? 0 : Math.round(feeAfricaUsd * rateNgn);
+    // Free delivery strictly for orders above ₦300,000
+    const isFreeDelivery = discountedSubtotalNgn > FREE_DELIVERY_THRESHOLD_NGN;
+    const zoneFeeUsd = expectedZone === 'local' ? feeLocalUsd : feeAfricaUsd;
+    const deliveryNgn = isFreeDelivery ? 0 : Math.round(zoneFeeUsd * rateNgn);
 
     const totalNgn = discountedSubtotalNgn + deliveryNgn;
     if (totalNgn <= 0) {
@@ -367,7 +357,6 @@ Deno.serve(async (req) => {
     const verifyToken = await computeAbandonToken(paystackSecret, reference);
     const amountKobo = totalNgn * 100;
 
-    // 8. Store pending order with strictly server-calculated values
     const { error: insertError } = await supabase.from('orders').insert({
       reference,
       environment: currentEnv,
@@ -393,7 +382,6 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: `Could not create pending order: ${insertError.message}` }, 500);
     }
 
-    // 9. Initialize Paystack transaction (NGN only, allowlisted callback_url)
     const paystackPayload: Record<string, unknown> = {
       email: cleanEmail,
       amount: amountKobo,

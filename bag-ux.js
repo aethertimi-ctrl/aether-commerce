@@ -1,15 +1,13 @@
 /* ==========================================================================
-   AETHER WEARS — Bag UX Enhancements (v3 — Audited & Hardened)
-   Fixes:
-   - #1 Live delivery base rate computed immediately (no waiting for Review)
-   - #2 Free delivery badge/copy for Nigeria (syncs with local=0 & server)
-   - #3 No focus/scroll-lock race during arc flight
-   - #4 Drawer stays closed on Add-to-Bag so arc lands cleanly without hijack
-   - #5 Safe option-length check (never resets user's selected country)
-   - #7 Guards iOS Safari left-edge back swipe (>= 24px from edge)
-   - #12 Clean rapid-add bounce restarts
+   AETHER WEARS — Bag UX Enhancements (v4 — NGN Only + Free Over ₦300,000)
+   1. Parabolic Bezier arc-to-bag animation (drawer stays closed so arc lands)
+   2. Mobile back button + swipe-right gesture (guards iOS edge swipe >= 24px)
+   3. Full Naira (₦) lock + free delivery threshold for orders above ₦300,000
+   4. Location-based delivery selector & live city/country readout
    ========================================================================== */
 (function () {
+  const FREE_DELIVERY_THRESHOLD_NGN = 300000;
+
   const bagTriggerBtn = document.getElementById('bagTriggerBtn');
   const bagBackdrop = document.getElementById('bagBackdrop');
   const bagDrawer = bagBackdrop ? bagBackdrop.querySelector('.bag-drawer') : null;
@@ -21,12 +19,36 @@
   const bagCountrySelect = document.getElementById('bagCountrySelect');
   const custCountry = document.getElementById('custCountry');
   const custCity = document.getElementById('custCity');
+  const summarySubtotal = document.getElementById('summarySubtotal');
+  const summaryDiscount = document.getElementById('summaryDiscount');
+  const summaryDiscountRow = document.getElementById('summaryDiscountRow');
   const summaryDeliveryLabel = document.getElementById('summaryDeliveryLabel');
   const summaryDelivery = document.getElementById('summaryDelivery');
   const deliveryNote = document.getElementById('deliveryNote');
   const deliveryFill = document.getElementById('deliveryFill');
   const deliveryZoneSelect = document.getElementById('deliveryZoneSelect');
+  const currencySelect = document.getElementById('currencySelect');
   const modalMainImg = document.getElementById('modalMainImg');
+
+  // Force storefront currency strictly to NGN (₦), even if localStorage had USD/GBP
+  try {
+    localStorage.setItem('aether_currency_v1', 'NGN');
+    localStorage.setItem('aw_currency', 'NGN');
+  } catch (_) {}
+  if (currencySelect && currencySelect.value !== 'NGN') {
+    currencySelect.value = 'NGN';
+    currencySelect.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function parseNgnAmount(str) {
+    const cleaned = String(str || '').replace(/[^\d.]/g, '');
+    const num = Number(cleaned);
+    return Number.isFinite(num) ? Math.round(num) : 0;
+  }
+
+  function fmtNgn(num) {
+    return `₦${Math.max(0, Math.round(Number(num) || 0)).toLocaleString('en-NG')}`;
+  }
 
   // Inject live location rate hint line right under the "Deliver to" row
   let locationHintEl = document.getElementById('bagLocationHint');
@@ -41,20 +63,16 @@
 
   let bounceTimer = null;
 
-  // Keep user on the gallery/modal-close view after Add-to-Bag so the arc visibly lands
+  // Keep user on gallery view after Add-to-Bag so the arc visibly lands in the bag
   function keepBagClosedAfterAdd(restoreFocusEl) {
     const reopenGuard = () => {
       if (!bagBackdrop) return;
-      if (!bagBackdrop.hidden) {
-        bagBackdrop.hidden = true;
-      }
+      if (!bagBackdrop.hidden) bagBackdrop.hidden = true;
       const anyModalOpen = ['productModal', 'sizeGuideModal', 'shippingModal', 'legalModal'].some((id) => {
         const el = document.getElementById(id);
         return el && !el.hidden;
       });
-      if (!anyModalOpen) {
-        document.body.style.overflow = '';
-      }
+      if (!anyModalOpen) document.body.style.overflow = '';
       if (restoreFocusEl && typeof restoreFocusEl.focus === 'function' && restoreFocusEl.isConnected) {
         try { restoreFocusEl.focus({ preventScroll: true }); } catch (_) {}
       }
@@ -127,7 +145,6 @@
     return true;
   }
 
-  // Capture clicks BEFORE app.js handles add-to-bag so we have exact source coordinates
   document.addEventListener(
     'click',
     (e) => {
@@ -176,7 +193,6 @@
   }
 
   // Swipe-Right Gesture on Mobile Order Review & Bag Drawer
-  // Guards touches within 24px of left screen edge so iOS Safari edge-back never conflicts
   if (bagDrawer && bagBackdrop) {
     let startX = 0;
     let startY = 0;
@@ -239,7 +255,14 @@
     bagDrawer.addEventListener('touchcancel', finishSwipe, { passive: true });
   }
 
-  // 3. Location-Based Delivery Selector & Free Nigeria Delivery Readout
+  // 3. Location-Based Delivery Selector & Free Delivery Above ₦300,000
+  function getDiscountedSubtotalNgn() {
+    const sub = parseNgnAmount(summarySubtotal ? summarySubtotal.textContent : 0);
+    const hasDiscount = summaryDiscountRow && !summaryDiscountRow.hidden;
+    const disc = hasDiscount ? parseNgnAmount(summaryDiscount ? summaryDiscount.textContent : 0) : 0;
+    return Math.max(0, sub - disc);
+  }
+
   function computeLocationMeta() {
     const zone = (deliveryZoneSelect && deliveryZoneSelect.value) || 'local';
     const country = (custCountry && custCountry.value) || 'Nigeria';
@@ -251,23 +274,20 @@
         return {
           zone,
           label: `${city} Express (1–3 days)`,
-          hint: `Free express delivery to ${city}, Nigeria (1–3 business days).`,
-          rateFallback: 'Free'
+          hint: `Express delivery to ${city}, Nigeria. Free on orders above ₦300,000.`
         };
       }
       if (city) {
         return {
           zone,
           label: `Nigeria Express · ${city}`,
-          hint: `Free nationwide delivery to ${city}, Nigeria (2–5 business days).`,
-          rateFallback: 'Free'
+          hint: `Nationwide delivery to ${city}, Nigeria. Free on orders above ₦300,000.`
         };
       }
       return {
         zone,
-        label: 'Nigeria Delivery',
-        hint: 'Free delivery across Nigeria (1–3 days in Lagos, Ibadan & Abuja).',
-        rateFallback: 'Free'
+        label: 'Local Express (Nigeria)',
+        hint: 'Local Express across Nigeria. Free on orders above ₦300,000.'
       };
     }
 
@@ -275,16 +295,14 @@
       return {
         zone,
         label: `${country} (DHL Africa)`,
-        hint: `Tracked DHL Express air delivery to ${country} (3–6 business days).`,
-        rateFallback: ''
+        hint: `DHL Express air delivery to ${country} (3–6 days). Free on orders above ₦300,000.`
       };
     }
 
     return {
       zone,
       label: `${country} (WhatsApp Quote)`,
-      hint: `DHL Worldwide delivery to ${country} — final shipping quoted via WhatsApp Concierge.`,
-      rateFallback: ''
+      hint: `DHL Worldwide delivery to ${country} — shipping confirmed via WhatsApp Concierge.`
     };
   }
 
@@ -296,17 +314,11 @@
     return parts.length > 1 ? parts[parts.length - 1].trim() : '';
   }
 
-  function syncZoneFreeLabel() {
-    if (!deliveryZoneSelect) return;
-    Array.from(deliveryZoneSelect.options).forEach((opt) => {
-      if (opt.value === 'local') {
-        opt.textContent = 'Nigeria Local Express — Free';
-      }
-    });
-  }
-
   function syncBagLocationUI() {
-    // Bug #5 fix: compare option count, never innerHTML strings (prevents resetting selected country)
+    if (currencySelect && currencySelect.value !== 'NGN') {
+      currencySelect.value = 'NGN';
+    }
+
     if (bagCountrySelect && custCountry && custCountry.options.length > 0) {
       if (bagCountrySelect.options.length !== custCountry.options.length) {
         bagCountrySelect.innerHTML = custCountry.innerHTML;
@@ -316,40 +328,48 @@
       }
     }
 
-    syncZoneFreeLabel();
-
     const meta = computeLocationMeta();
-    const rateTxt = meta.zone === 'local' ? 'Free' : extractZoneRate();
+    const rateTxt = extractZoneRate();
+    const discountedSub = getDiscountedSubtotalNgn();
+    const isFree = discountedSub > FREE_DELIVERY_THRESHOLD_NGN;
+    const pct = Math.min(100, Math.round((discountedSub / FREE_DELIVERY_THRESHOLD_NGN) * 100));
+    const remaining = Math.max(0, FREE_DELIVERY_THRESHOLD_NGN - discountedSub);
+
+    if (deliveryFill) {
+      deliveryFill.style.width = `${discountedSub === 0 ? 0 : pct}%`;
+    }
+    if (deliveryNote) {
+      if (discountedSub === 0) {
+        deliveryNote.textContent = `Free delivery on orders above ${fmtNgn(FREE_DELIVERY_THRESHOLD_NGN)}.`;
+      } else if (isFree) {
+        deliveryNote.textContent = `Free delivery unlocked (order above ${fmtNgn(FREE_DELIVERY_THRESHOLD_NGN)}).`;
+      } else {
+        deliveryNote.textContent = `Add ${fmtNgn(remaining)} more for free delivery.`;
+      }
+    }
 
     if (summaryDeliveryLabel) {
       summaryDeliveryLabel.textContent = `Delivery · ${meta.label}`;
     }
-    if (summaryDelivery && meta.zone === 'local') {
+    if (summaryDelivery && isFree && discountedSub > 0) {
       summaryDelivery.textContent = 'Free';
-    }
-    if (deliveryNote && meta.zone === 'local') {
-      deliveryNote.textContent = 'Free express delivery unlocked across Nigeria.';
-    }
-    if (deliveryFill && meta.zone === 'local') {
-      deliveryFill.style.width = '100%';
     }
     if (locationHintEl) {
       locationHintEl.textContent =
-        meta.zone === 'local'
-          ? meta.hint
+        isFree && discountedSub > 0
+          ? `${meta.label} — Free delivery unlocked!`
           : rateTxt
             ? `${meta.hint} Base rate: ${rateTxt}.`
             : meta.hint;
     }
 
-    // Keep Order Review totals delivery line synced with live city/country label
     const reviewTotals = document.getElementById('reviewTotalsBlock');
     if (reviewTotals) {
       const deliveryLine = reviewTotals.querySelector('.summary-total')?.previousElementSibling;
       if (deliveryLine && deliveryLine.firstElementChild) {
         deliveryLine.firstElementChild.textContent = meta.label;
       }
-      if (meta.zone === 'local' && deliveryLine && deliveryLine.lastElementChild) {
+      if (isFree && discountedSub > 0 && deliveryLine && deliveryLine.lastElementChild) {
         deliveryLine.lastElementChild.textContent = 'Free';
       }
     }
@@ -384,6 +404,13 @@
       syncBagLocationUI();
       updatingTotals = false;
     }).observe(reviewTotalsBlock, { childList: true });
+  }
+  if (summarySubtotal && typeof MutationObserver !== 'undefined') {
+    new MutationObserver(syncBagLocationUI).observe(summarySubtotal, {
+      childList: true,
+      characterData: true,
+      subtree: true
+    });
   }
 
   syncBagLocationUI();

@@ -80,9 +80,11 @@
 
       <div class="header-right">
         <button class="bag-btn" id="bagTriggerBtn" aria-label="Open shopping bag" aria-controls="bagBackdrop" type="button">
-          <svg class="bag-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
-            <path d="M5 7h14l1 14H4L5 7z"></path>
-            <path d="M9 7V5a3 3 0 0 1 6 0v2"></path>
+          <svg class="bag-icon" width="20" height="22" viewBox="0 0 24 26" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8.5 9V6.2a3.5 3.5 0 0 1 7 0V9"></path>
+            <path d="M5 9.2h14l1.1 13.6a1 1 0 0 1-1 1.1H4.9a1 1 0 0 1-1-1.1L5 9.2z"></path>
+            <path d="M5.2 12.2h13.6" stroke-opacity="0.45" stroke-width="1.2"></path>
+            <path d="M9.6 10.6a2.4 2.4 0 0 0 4.8 0" stroke-opacity="0.55" stroke-width="1.25"></path>
           </svg>
           <span class="bag-text-desktop">BAG</span>
           <span class="bag-badge" id="bagCount">0</span>
@@ -336,7 +338,13 @@
     <aside class="bag-drawer" role="dialog" aria-modal="true" aria-label="AETHER WEARS Shopping Bag">
       <div class="bag-header">
         <div class="bag-header-left">
-          <img src="./public/brand/aw-monogram-dark-web.png" alt="AW" class="bag-monogram" />
+          <button type="button" class="bag-back-btn" id="bagHeaderBackBtn" aria-label="Return to shopping bag" hidden>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="square" aria-hidden="true">
+              <path d="M15 5l-7 7 7 7"></path>
+            </svg>
+            <span class="bag-back-label">Back</span>
+          </button>
+          <img src="./public/brand/aw-monogram-dark-web.png" alt="AW" class="bag-monogram" id="bagHeaderMonogram" />
           <div>
             <h2 id="bagDrawerTitle">Shopping Bag</h2>
             <span class="muted-xs" id="bagHeaderCount">0 items</span>
@@ -365,12 +373,16 @@
           </div>
 
           <div class="bag-summary">
+            <div class="summary-location-row">
+              <label for="bagCountrySelect" class="summary-location-label">Deliver to</label>
+              <select id="bagCountrySelect" class="summary-location-select" aria-label="Delivery location"></select>
+            </div>
             <div class="summary-line"><span>Subtotal</span><span class="mono-val" id="summarySubtotal">$0</span></div>
             <div class="summary-line" id="summaryDiscountRow" hidden>
               <span>Promo (<span id="appliedPromoLabel">AETHER10</span>) <button type="button" class="inline-remove" id="removePromoBtn">Remove</button></span>
               <span class="mono-val discount-val" id="summaryDiscount">-$0</span>
             </div>
-            <div class="summary-line"><span>Delivery</span><span class="mono-val" id="summaryDelivery">$0</span></div>
+            <div class="summary-line"><span id="summaryDeliveryLabel">Delivery</span><span class="mono-val" id="summaryDelivery">$0</span></div>
             <div class="summary-line summary-total"><span>Total</span><span class="mono-val" id="summaryTotal">$0</span></div>
           </div>
 
@@ -384,6 +396,7 @@
       </div>
 
       <div class="bag-view" id="bagReviewView" hidden>
+        <p class="bag-swipe-hint" aria-hidden="true">Swipe right or tap Back to edit bag</p>
         <div class="review-body">
           <!-- Post-Payment Digital Order Receipt Card (Shown After Verified Paystack Payment) -->
           <div class="receipt-card" id="orderReceiptCard" hidden>
@@ -641,5 +654,6 @@
 
   <script src="./supabase-config.js" defer></script>
   <script src="./app.js" defer></script>
+  <script src="./bag-ux.js" defer></script>
 </body>
 </html>

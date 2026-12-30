@@ -241,9 +241,7 @@ Deno.serve(async (req) => {
     const productMap = new Map((prodRes.data || []).map((p) => [p.id, p]));
     const s = settingsRes.data || {};
     const rateNgn = Number(s.rate_ngn ?? 1600);
-    const feeLocalUsd = Number(s.delivery_local_usd ?? 6);
     const feeAfricaUsd = Number(s.delivery_africa_usd ?? 18);
-    const freeThresholdUsd = Number(s.free_delivery_threshold_usd ?? 250); // 0 = disabled
 
     if (!Number.isFinite(rateNgn) || rateNgn <= 0) {
       return jsonResponse({ error: 'Invalid server exchange rate configuration.' }, 500);
@@ -356,10 +354,9 @@ Deno.serve(async (req) => {
     const discountNgn = Math.round(subtotalNgn * discountRate);
     const discountedSubtotalNgn = Math.max(0, subtotalNgn - discountNgn);
 
-    const freeThresholdNgn = freeThresholdUsd > 0 ? Math.round(freeThresholdUsd * rateNgn) : 0;
-    const isFreeDelivery = freeThresholdNgn > 0 && discountedSubtotalNgn >= freeThresholdNgn;
-    const zoneFeeUsd = expectedZone === 'local' ? feeLocalUsd : feeAfricaUsd;
-    const deliveryNgn = isFreeDelivery ? 0 : Math.round(zoneFeeUsd * rateNgn);
+    // Free delivery strictly for Nigeria (local); Africa (DHL Africa) stays location-priced
+    const isFreeDelivery = expectedZone === 'local';
+    const deliveryNgn = isFreeDelivery ? 0 : Math.round(feeAfricaUsd * rateNgn);
 
     const totalNgn = discountedSubtotalNgn + deliveryNgn;
     if (totalNgn <= 0) {

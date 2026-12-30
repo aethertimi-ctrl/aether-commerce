@@ -27,7 +27,7 @@
         <span class="chip chip-noir">ADMIN LEDGER</span>
       </div>
       <h1>AETHER WEARS</h1>
-      <p class="muted">Sign in with your Supabase administrator account to review orders, manage the catalog, and update delivery rates.</p>
+      <p class="muted">Sign in with your Supabase administrator account to review orders, manage the catalog, and update delivery rates (NGN &#8358;).</p>
       <form id="loginForm" class="stack-form">
         <div class="field">
           <label for="loginEmail">Admin Email</label>
@@ -60,7 +60,7 @@
         <button type="button" class="sidebar-close-btn" id="sidebarCloseBtn" aria-label="Close menu">&times;</button>
       </div>
       <div class="sidebar-meta">
-        <span class="mono-tag">STOCKROOM LEDGER</span>
+        <span class="mono-tag">STOCKROOM LEDGER &middot; NGN &#8358;</span>
       </div>
 
       <nav class="sidebar-nav" aria-label="Workspace Sections">
@@ -73,7 +73,7 @@
           <span class="nav-count tabular" id="navCatalogCount">0</span>
         </button>
         <button type="button" class="nav-item" data-view="settings" id="navSettingsBtn">
-          <span>DELIVERY &amp; RATES</span>
+          <span>DELIVERY (&#8358;)</span>
         </button>
         <button type="button" class="nav-item" data-view="csv" id="navCsvBtn">
           <span>BULK CSV</span>
@@ -100,7 +100,7 @@
           </button>
           <div>
             <h1 class="topbar-title" id="topViewTitle">Orders</h1>
-            <p class="topbar-status mono-meta" id="topStatusText">Authenticated session active</p>
+            <p class="topbar-status mono-meta" id="topStatusText">Authenticated session active &middot; NGN (&#8358;)</p>
           </div>
         </div>
         <div class="topbar-actions">
@@ -113,7 +113,7 @@
         <div class="role-warning" id="adminRoleWarning" role="alert" hidden></div>
         <div class="role-warning" id="pricingSanityWarning" role="alert" hidden></div>
 
-        <!-- Live KPI Strip (Strictly real Supabase aggregates, Live vs Test isolated) -->
+        <!-- Live KPI Strip -->
         <section class="kpi-strip" aria-label="Store Summary">
           <div class="kpi-cell">
             <span class="kpi-label" id="kpiRevenueLabel">LIVE PAID REVENUE (NGN)</span>
@@ -219,39 +219,39 @@
           </div>
         </section>
 
-        <!-- VIEW 3: DELIVERY FEES, RATES & WHATSAPP -->
-        <section class="ledger-view" id="viewSettings" aria-label="Delivery Fees and Currency Rates" hidden>
+        <!-- VIEW 3: DELIVERY FEES (NGN) & WHATSAPP -->
+        <section class="ledger-view" id="viewSettings" aria-label="Delivery Fees in Naira" hidden>
           <div class="ledger-panel">
             <div class="ledger-panel-head">
-              <h2>Delivery Fees, Exchange Rates &amp; WhatsApp</h2>
-              <span class="mono-tag">APPLIES TO STOREFRONT &amp; SERVER PRICING</span>
+              <h2>Delivery Fees (&#8358; NGN) &amp; WhatsApp</h2>
+              <span class="mono-tag">NAIRA ONLY &middot; FREE DELIVERY ABOVE &#8358;300,000</span>
             </div>
             <form id="settingsForm" class="stack-form">
               <div class="three-col">
                 <div class="field">
-                  <label for="feeLocalUsd">Local Express Fee (USD)</label>
-                  <input type="number" id="feeLocalUsd" step="0.5" min="0" value="6" required />
+                  <label for="feeLocalUsd">Local Express Fee (&#8358; NGN)</label>
+                  <input type="number" id="feeLocalUsd" step="any" min="0" value="6" required />
                 </div>
                 <div class="field">
-                  <label for="feeAfricaUsd">Pan-African DHL Fee (USD)</label>
-                  <input type="number" id="feeAfricaUsd" step="0.5" min="0" value="18" required />
+                  <label for="feeAfricaUsd">Pan-African DHL Fee (&#8358; NGN)</label>
+                  <input type="number" id="feeAfricaUsd" step="any" min="0" value="18" required />
                 </div>
                 <div class="field">
-                  <label for="feeIntlUsd">International DHL Fee (USD)</label>
-                  <input type="number" id="feeIntlUsd" step="0.5" min="0" value="35" required />
+                  <label for="feeIntlUsd">International DHL Fee (&#8358; NGN)</label>
+                  <input type="number" id="feeIntlUsd" step="any" min="0" value="35" required />
                 </div>
               </div>
               <div class="three-col">
                 <div class="field">
-                  <label for="freeThresholdUsd">Free Delivery Over (USD, 0 = off)</label>
-                  <input type="number" id="freeThresholdUsd" step="1" min="0" value="250" required />
+                  <label for="freeThresholdUsd">Free Delivery Over (&#8358; NGN)</label>
+                  <input type="number" id="freeThresholdUsd" step="any" min="0" value="187.5" required />
                 </div>
-                <div class="field">
-                  <label for="rateNgn">Exchange Rate: 1 USD &rarr; NGN (&#8358;)</label>
+                <div class="field" hidden>
+                  <label for="rateNgn">Internal Conversion Rate (NGN per USD)</label>
                   <input type="number" id="rateNgn" step="1" min="1" value="1600" required />
                 </div>
-                <div class="field">
-                  <label for="rateGbp">Exchange Rate: 1 USD &rarr; GBP (&pound;)</label>
+                <div class="field" hidden>
+                  <label for="rateGbp">Internal GBP Rate</label>
                   <input type="number" id="rateGbp" step="0.01" min="0.1" value="0.79" required />
                 </div>
               </div>
@@ -261,7 +261,7 @@
                   <input type="text" id="adminWhatsappNumber" placeholder="2348139342375" value="2348139342375" required />
                 </div>
                 <div class="field field-align-end">
-                  <button type="submit" class="btn btn-noir" id="saveSettingsBtn">Save Live Delivery &amp; Rates</button>
+                  <button type="submit" class="btn btn-noir" id="saveSettingsBtn">Save Live Delivery Settings</button>
                 </div>
               </div>
               <p class="form-msg" id="settingsMsg" aria-live="polite"></p>
@@ -518,5 +518,6 @@
   <script src="./sample-products.js" defer></script>
   <script src="./csv-import.js" defer></script>
   <script src="./admin.js" defer></script>
+  <script src="./admin-ngn.js" defer></script>
 </body>
 </html>

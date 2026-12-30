@@ -265,11 +265,9 @@
         <span>&copy; 2026 AETHER WEARS</span>
         <div class="footer-bottom-right">
           <span class="mono-meta">FIRST ORDER CODE: AETHER10</span>
-          <label for="currencySelect" class="sr-only">Display currency</label>
-          <select id="currencySelect" class="footer-currency-select" aria-label="Display currency">
+          <span class="mono-meta">NGN &#8358;</span>
+          <select id="currencySelect" class="footer-currency-select" aria-label="Display currency" hidden>
             <option value="NGN" selected>NGN &#8358;</option>
-            <option value="USD">USD $</option>
-            <option value="GBP">GBP &pound;</option>
           </select>
         </div>
       </div>
@@ -355,7 +353,7 @@
 
       <div class="bag-view" id="bagCartView">
         <div class="bag-delivery-bar">
-          <p id="deliveryNote">Complimentary express delivery over $250.</p>
+          <p id="deliveryNote">Free delivery on orders above &#8358;300,000.</p>
           <div class="delivery-track"><div class="delivery-fill" id="deliveryFill"></div></div>
         </div>
 
@@ -377,13 +375,13 @@
               <label for="bagCountrySelect" class="summary-location-label">Deliver to</label>
               <select id="bagCountrySelect" class="summary-location-select" aria-label="Delivery location"></select>
             </div>
-            <div class="summary-line"><span>Subtotal</span><span class="mono-val" id="summarySubtotal">$0</span></div>
+            <div class="summary-line"><span>Subtotal</span><span class="mono-val" id="summarySubtotal">&#8358;0</span></div>
             <div class="summary-line" id="summaryDiscountRow" hidden>
               <span>Promo (<span id="appliedPromoLabel">AETHER10</span>) <button type="button" class="inline-remove" id="removePromoBtn">Remove</button></span>
-              <span class="mono-val discount-val" id="summaryDiscount">-$0</span>
+              <span class="mono-val discount-val" id="summaryDiscount">-&#8358;0</span>
             </div>
-            <div class="summary-line"><span id="summaryDeliveryLabel">Delivery</span><span class="mono-val" id="summaryDelivery">$0</span></div>
-            <div class="summary-line summary-total"><span>Total</span><span class="mono-val" id="summaryTotal">$0</span></div>
+            <div class="summary-line"><span id="summaryDeliveryLabel">Delivery</span><span class="mono-val" id="summaryDelivery">&#8358;0</span></div>
+            <div class="summary-line summary-total"><span>Total</span><span class="mono-val" id="summaryTotal">&#8358;0</span></div>
           </div>
 
           <button type="button" class="btn btn-noir btn-full" id="reviewOrderBtn">Review Order &amp; Checkout</button>
@@ -450,7 +448,7 @@
               <div class="cf-field">
                 <label for="deliveryZoneSelect">Delivery Region *</label>
                 <select id="deliveryZoneSelect" class="filter-select">
-                  <option value="local">Local Express (Lagos / Local)</option>
+                  <option value="local">Local Express (Nigeria)</option>
                   <option value="africa">Pan-African Courier (DHL Africa)</option>
                   <option value="international">International Express (UK / US / EU)</option>
                 </select>
@@ -601,7 +599,7 @@
       <div class="spec-modal-body policy-blocks">
         <div class="policy-block">
           <h3>Nigeria Local Express (1&ndash;3 Business Days)</h3>
-          <p>Orders within Lagos, Ibadan, Abuja, and major Nigerian cities are dispatched within 24&ndash;48 hours of payment confirmation via express courier.</p>
+          <p>Orders within Lagos, Ibadan, Abuja, and major Nigerian cities are dispatched within 24&ndash;48 hours of payment confirmation via express courier. Free delivery applies on orders above &#8358;300,000.</p>
         </div>
         <div class="policy-block">
           <h3>Pan-African DHL Express (3&ndash;6 Business Days)</h3>

@@ -1,89 +1,76 @@
 /* ==========================================================================
-   AETHER WEARS — Mineral Gallery Design Tokens
-   Palette: Limestone (#F1F2F0) · Ink (#111315) · Pine (#2E4A3E) · Vermilion (#B83A2D)
-   Typography: Space Grotesk (Display) · DM Sans (Body/UI) · JetBrains Mono (SKUs/Refs)
+   AETHER WEARS — THE GARMENT ARCHIVE (Design Tokens)
+   Print-Spec Brutalism meets Editorial Restraint.
+   Palette: Paper (#F7F7F5) · Field (#ECECE9) · Ink (#0A0A0A) · Signal (#D9381E)
+   Type: Archivo (Display/UI/Body) · IBM Plex Mono (Index/SKU/Data Only)
+   Zero gradients · Zero glassmorphism · Zero drop shadows · Zero radius
    Backward-compatible aliases preserved for admin.css (untouched).
    ========================================================================== */
 
 :root {
-  /* Mineral Gallery Core Palette */
-  --canvas: #f1f2f0;           /* Cool limestone primary canvas */
-  --surface: #f9faf9;          /* Seamless elevated matte surface */
-  --plinth: #e6e8e5;           /* Borderless tonal media plinth */
-  --ink: #111315;              /* Deep carbon ink */
-  --ink-soft: #1d2024;         /* Elevated dark surface */
-  --muted-ink: #5b6168;        /* Cool slate (>= 6.0:1 on --canvas) */
-  --stone-mid: #8e949c;        /* Secondary borders / disabled ink */
-  --hairline: #d4d7d3;         /* Subtle 1px structural rule */
-  --hairline-strong: rgba(17, 19, 21, 0.24);
-  --hairline-light: rgba(241, 242, 240, 0.16);
+  /* Core High-Contrast Monochrome */
+  --paper: #f7f7f5;            /* Crisp neutral studio paper */
+  --field: #ecece9;            /* Whisper-quiet photo plinth */
+  --ink: #0a0a0a;              /* Print-press carbon black */
+  --ink-2: #525252;            /* Secondary text (>= 7.4:1 on --paper) */
+  --ink-3: #8a8a85;            /* Disabled / tertiary metadata */
+  --rule: #d1d1cd;             /* Structural 1px horizontal/vertical seam */
+  --rule-strong: rgba(10, 10, 10, 0.28);
+  --rule-dark: rgba(247, 247, 245, 0.18);
   --white: #ffffff;
 
-  /* Brand & Signal Accents (restrained, < 6% viewport) */
-  --accent: #2e4a3e;           /* Deep botanical pine */
-  --accent-hover: #233a30;
-  --accent-tint: #e6eee9;
-  --signal: #b83a2d;           /* Vermilion lacquer (drops, alerts) */
-  --signal-tint: #f6e9e7;
+  /* Surgical Utility Signals (< 3% of viewport) */
+  --signal: #d9381e;           /* International vermilion: drops, errors, live dot */
+  --signal-bg: #faeae7;
+  --verified: #165b33;         /* Paid receipts, applied promo, in-stock */
+  --verified-bg: #e7f2eb;
+  --warn-ink: #6e5214;
+  --warn-bg: #f4efe0;
 
-  /* Semantic Status Tokens */
-  --status-ok: #25523d;
-  --status-ok-bg: #e8f1ec;
-  --status-ok-border: #2e664b;
-  --status-warn: #6e5214;
-  --status-warn-bg: #f4efe0;
-  --status-warn-border: #b48a2c;
-  --status-alert: #9b2d22;
-  --status-alert-bg: #f6e9e7;
-  --status-alert-border: #b83a2d;
-
-  /* Backward-compatible aliases (keeps admin.css & shared markup intact) */
+  /* Backward-compatible aliases (keeps admin.css intact) */
   --noir: var(--ink);
-  --graphite: var(--ink-soft);
-  --bone: var(--canvas);
-  --bone-warm: var(--plinth);
-  --concrete: var(--hairline);
-  --stone: var(--stone-mid);
-  --pewter: var(--muted-ink);
-  --text-muted: var(--muted-ink);
-  --border: var(--hairline);
-  --border-strong: var(--hairline-strong);
-  --border-light: var(--hairline-light);
+  --graphite: #161616;
+  --bone: var(--paper);
+  --bone-warm: var(--field);
+  --surface: var(--paper);
+  --concrete: var(--rule);
+  --stone: var(--ink-3);
+  --pewter: var(--ink-2);
+  --text-muted: var(--ink-2);
+  --border: var(--rule);
+  --border-strong: var(--rule-strong);
+  --border-light: var(--rule-dark);
   --oxide: var(--signal);
-  --oxide-tint: var(--signal-tint);
-  --verdigris: var(--accent);
-  --verdigris-tint: var(--accent-tint);
-  --amber-ink: var(--status-warn);
-  --amber-tint: var(--status-warn-bg);
+  --oxide-tint: var(--signal-bg);
+  --verdigris: var(--verified);
+  --verdigris-tint: var(--verified-bg);
+  --amber-ink: var(--warn-ink);
+  --amber-tint: var(--warn-bg);
 
-  /* Modernist Grotesque 3-Voice Type System */
-  --font-display: 'Space Grotesk', 'DM Sans', sans-serif;
+  /* 2-Voice Neo-Grotesque + Index Mono System */
+  --font-display: 'Archivo', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-hero: var(--font-display);
-  --font-ui: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  --font-ui: 'Archivo', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 
-  /* Elevation & Shape */
+  /* Mechanical Sharp Geometry & Timing */
   --radius: 0px;
   --radius-xs: 0px;
-  --radius-chip: 2px;
+  --radius-chip: 0px;
   --radius-frame: 0px;
-  --shadow-drawer: -12px 0 40px rgba(17, 19, 21, 0.12);
-  --shadow-modal: 0 24px 64px rgba(17, 19, 21, 0.18);
-
-  /* Motion & Layout */
-  --ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --t-fast: 160ms;
-  --t-media: 340ms;
-  --t-drawer: 360ms;
-  --container: 1440px;
+  --ease: cubic-bezier(0.16, 1, 0.3, 1);
+  --t-fast: 150ms;
+  --t-media: 240ms;
+  --t-drawer: 320ms;
+  --container: 1480px;
 }
 
-/* Base Reset */
+/* Reset */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { font-size: 16px; }
 body {
   font-family: var(--font-ui);
-  background: var(--canvas);
+  background: var(--paper);
   color: var(--ink);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
@@ -94,7 +81,7 @@ a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { background: none; border: none; cursor: pointer; }
 [hidden] { display: none !important; }
-:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
 
 .sr-only {
   position: absolute;
@@ -113,82 +100,80 @@ button { background: none; border: none; cursor: pointer; }
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
-.mono-tag { font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted-ink); }
-.mono-tag-light { font-size: 0.6875rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--canvas); }
+.mono-tag { font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
+.mono-tag-light { font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--paper); }
 .eyebrow {
   font-family: var(--font-mono);
   font-size: 0.6875rem;
   font-weight: 500;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--ink-2);
 }
-.muted { color: var(--muted-ink); font-size: 0.9rem; }
-.muted-xs { color: var(--muted-ink); font-size: 0.78rem; }
+.muted { color: var(--ink-2); font-size: 0.9rem; }
+.muted-xs { color: var(--ink-2); font-size: 0.78rem; }
 
-/* Shared Buttons (sharp architectural lines, pine accent hover) */
+/* Flat Sharp Buttons */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 13px 24px;
-  min-height: 44px;
-  border-radius: var(--radius);
-  font-family: var(--font-ui);
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.09em;
+  padding: 14px 24px;
+  min-height: 46px;
+  border-radius: 0;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
   border: 1px solid transparent;
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
 }
-.btn-sm { padding: 8px 16px; min-height: 38px; font-size: 0.7rem; }
+.btn-sm { padding: 8px 14px; min-height: 38px; font-size: 0.6875rem; }
 .btn-full { width: 100%; }
-.btn-noir { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
-.btn-noir:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--white); }
-.btn-outline, .btn-outline-noir { background: transparent; color: var(--ink); border-color: var(--hairline-strong); }
-.btn-outline:hover:not(:disabled), .btn-outline-noir:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); color: var(--canvas); }
-.btn:disabled { opacity: 0.42; cursor: not-allowed; }
+.btn-noir { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.btn-noir:hover:not(:disabled) { background: var(--signal); border-color: var(--signal); color: var(--white); }
+.btn-outline, .btn-outline-noir { background: transparent; color: var(--ink); border-color: var(--ink); }
+.btn-outline:hover:not(:disabled), .btn-outline-noir:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
+.btn:disabled { opacity: 0.38; cursor: not-allowed; }
 
 .link-btn {
-  font-family: var(--font-ui);
-  font-size: 0.72rem;
-  font-weight: 500;
-  letter-spacing: 0.08em;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   text-decoration: underline;
   text-underline-offset: 4px;
   color: var(--ink);
   transition: color var(--t-fast) var(--ease);
 }
-.link-btn:hover { color: var(--accent); }
+.link-btn:hover { color: var(--signal); }
 .link-danger { color: var(--signal); }
-.link-danger:hover { color: var(--status-alert); }
 
-/* Shared Status Chips (min 11px legible scale) */
+/* Flat Index Chips */
 .chip {
   display: inline-flex;
   align-items: center;
-  padding: 3px 8px;
-  border-radius: var(--radius-chip);
+  padding: 3px 7px;
+  border-radius: 0;
   font-family: var(--font-mono);
   font-size: 0.6875rem;
   font-weight: 500;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  border: 1px solid var(--hairline);
-  background: var(--surface);
+  border: 1px solid var(--rule);
+  background: var(--paper);
   color: var(--ink);
   white-space: nowrap;
 }
-.chip-ok { background: var(--status-ok-bg); color: var(--status-ok); border-color: var(--status-ok-border); }
-.chip-warn { background: var(--status-warn-bg); color: var(--status-warn); border-color: var(--status-warn-border); }
-.chip-alert { background: var(--status-alert-bg); color: var(--status-alert); border-color: var(--status-alert-border); }
-.chip-muted { background: var(--plinth); color: var(--muted-ink); border-color: var(--stone-mid); }
-.chip-noir { background: var(--ink); color: var(--canvas); border-color: var(--ink); }
+.chip-ok { background: var(--verified-bg); color: var(--verified); border-color: var(--verified); }
+.chip-warn { background: var(--warn-bg); color: var(--warn-ink); border-color: #b48a2c; }
+.chip-alert { background: var(--signal-bg); color: var(--signal); border-color: var(--signal); }
+.chip-muted { background: var(--field); color: var(--ink-2); border-color: var(--ink-3); }
+.chip-noir { background: var(--ink); color: var(--paper); border-color: var(--ink); }
 
-/* Shared Toast */
+/* Mechanical Toast */
 .toast {
   position: fixed;
   bottom: 24px;
@@ -196,11 +181,12 @@ button { background: none; border: none; cursor: pointer; }
   transform: translateX(-50%);
   z-index: 500;
   background: var(--ink);
-  color: var(--canvas);
+  color: var(--paper);
   padding: 13px 22px;
-  font-size: 0.84rem;
-  border-left: 3px solid var(--accent);
-  box-shadow: 0 12px 32px rgba(17, 19, 21, 0.24);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+  border-left: 3px solid var(--signal);
   max-width: min(92vw, 480px);
 }
 

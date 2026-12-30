@@ -1,8 +1,9 @@
 /* ==========================================================================
-   AETHER WEARS — Bag UX Enhancements
-   1. Parabolic Bezier arc-to-bag animation when adding items
+   AETHER WEARS — Bag UX Enhancements (v2)
+   1. Visible parabolic Bezier arc-to-bag animation (defers drawer reveal
+      until the thumbnail visibly lands & bounces the shopping bag icon)
    2. Mobile back button + swipe-right gesture on Order Review & Bag Drawer
-   3. Location-based delivery selector & live city/country label sync
+   3. Location-based delivery selector & live city/country rate readout
       (delegates to app.js native change events for exact server-parity pricing)
    ========================================================================== */
 (function () {
@@ -21,26 +22,50 @@
   const deliveryZoneSelect = document.getElementById('deliveryZoneSelect');
   const modalMainImg = document.getElementById('modalMainImg');
 
+  // Inject live location rate hint line right under the "Deliver to" row
+  let locationHintEl = document.getElementById('bagLocationHint');
+  const locationRow = bagCountrySelect ? bagCountrySelect.closest('.summary-location-row') : null;
+  if (locationRow && !locationHintEl) {
+    locationHintEl = document.createElement('p');
+    locationHintEl.id = 'bagLocationHint';
+    locationHintEl.className = 'summary-location-hint';
+    locationHintEl.setAttribute('aria-live', 'polite');
+    locationRow.insertAdjacentElement('afterend', locationHintEl);
+  }
+
+  let delayOpenTimer = null;
+
   // 1. Parabolic Quadratic Bezier Arc Path ("Fly to Bag")
-  function launchArcToBag(imgSrc, sourceEl) {
+  function deferBagDrawerReveal(durationMs) {
+    if (!bagBackdrop) return;
+    if (delayOpenTimer) clearTimeout(delayOpenTimer);
+    bagBackdrop.classList.add('arc-delaying-open');
+    delayOpenTimer = setTimeout(() => {
+      bagBackdrop.classList.remove('arc-delaying-open');
+      delayOpenTimer = null;
+    }, durationMs);
+  }
+
+  function launchArcToBag(imgSrc, sourceRect) {
     const prefersReduced =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!bagTriggerBtn || !sourceEl || !imgSrc || prefersReduced) return;
+    if (!bagTriggerBtn || !sourceRect || !imgSrc || prefersReduced) return false;
+    if (!sourceRect.width && !sourceRect.height) return false;
 
-    const startRect = sourceEl.getBoundingClientRect();
     const endRect = bagTriggerBtn.getBoundingClientRect();
-    if (!startRect.width && !startRect.height) return;
+    if (!endRect.width && !endRect.height) return false;
 
-    const w = 54;
-    const h = 70;
-    const p0x = startRect.left + startRect.width / 2 - w / 2;
-    const p0y = startRect.top + startRect.height / 2 - h / 2;
+    const w = 62;
+    const h = 78;
+    const p0x = sourceRect.left + sourceRect.width / 2 - w / 2;
+    const p0y = sourceRect.top + sourceRect.height / 2 - h / 2;
     const p2x = endRect.left + endRect.width / 2 - w / 2;
     const p2y = endRect.top + endRect.height / 2 - h / 2;
 
-    // Control point arches high above both endpoints for a smooth parabolic path
-    const p1x = (p0x + p2x) / 2 + (p0x < p2x ? -36 : 36);
-    const p1y = Math.min(p0y, p2y) - Math.max(110, Math.min(230, Math.abs(p2x - p0x) * 0.35));
+    // High parabolic Bezier control point so the arc is unmistakable on desktop & mobile
+    const dx = p2x - p0x;
+    const p1x = p0x + dx * 0.42;
+    const p1y = Math.max(12, Math.min(p0y, p2y) - Math.max(120, Math.min(240, Math.abs(dx) * 0.38)));
 
     const token = document.createElement('div');
     token.className = 'arc-fly-token';
@@ -50,18 +75,20 @@
     token.appendChild(img);
     document.body.appendChild(token);
 
-    const duration = 640;
+    const flightMs = 680;
+    deferBagDrawerReveal(flightMs + 220);
+
     const startTime = performance.now();
 
     function frame(now) {
-      const raw = Math.min(1, (now - startTime) / duration);
+      const raw = Math.min(1, (now - startTime) / flightMs);
       const t = raw < 0.5 ? 4 * raw * raw * raw : 1 - Math.pow(-2 * raw + 2, 3) / 2;
       const inv = 1 - t;
       const x = inv * inv * p0x + 2 * inv * t * p1x + t * t * p2x;
       const y = inv * inv * p0y + 2 * inv * t * p1y + t * t * p2y;
-      const scale = 1 - 0.68 * t;
-      const rot = (p2x >= p0x ? 1 : -1) * Math.sin(t * Math.PI) * 14;
-      const opacity = raw > 0.8 ? Math.max(0, 1 - (raw - 0.8) / 0.2) : 1;
+      const scale = 1 - 0.65 * t;
+      const rot = (dx >= 0 ? 1 : -1) * Math.sin(t * Math.PI) * 16;
+      const opacity = raw > 0.85 ? Math.max(0, 1 - (raw - 0.85) / 0.15) : 1;
 
       token.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)}) rotate(${rot.toFixed(1)}deg)`;
       token.style.opacity = opacity.toFixed(3);
@@ -78,9 +105,10 @@
     }
 
     requestAnimationFrame(frame);
+    return true;
   }
 
-  // Capture clicks before app.js handles add-to-bag so we have exact source coordinates
+  // Capture clicks BEFORE app.js runs closeProductDetail() / openBag()
   document.addEventListener(
     'click',
     (e) => {
@@ -88,24 +116,34 @@
       if (qsBtn && !qsBtn.disabled) {
         const media = qsBtn.closest('.product-media');
         const img = media ? media.querySelector('img') : null;
-        if (img && img.src) launchArcToBag(img.currentSrc || img.src, media);
+        if (img && img.src) {
+          launchArcToBag(img.currentSrc || img.src, media.getBoundingClientRect());
+        }
         return;
       }
 
       const modalAdd = e.target.closest('#modalAddBtn');
-      if (modalAdd && !modalAdd.disabled && modalMainImg && modalMainImg.src) {
-        // Ensure a size is actually selected before firing the arc
+      if (modalAdd && !modalAdd.disabled) {
         const activeSize = document.querySelector('#modalSizeOptions .size-opt.active');
-        if (activeSize) {
+        if (activeSize && modalMainImg && modalMainImg.src) {
           const rect = modalMainImg.getBoundingClientRect();
-          launchArcToBag(modalMainImg.currentSrc || modalMainImg.src, {
-            getBoundingClientRect: () => rect
-          });
+          launchArcToBag(modalMainImg.currentSrc || modalMainImg.src, rect);
         }
       }
     },
     true
   );
+
+  // If the user explicitly taps the bag button in the header, reveal immediately
+  if (bagTriggerBtn) {
+    bagTriggerBtn.addEventListener('click', () => {
+      if (delayOpenTimer) {
+        clearTimeout(delayOpenTimer);
+        delayOpenTimer = null;
+      }
+      if (bagBackdrop) bagBackdrop.classList.remove('arc-delaying-open');
+    });
+  }
 
   // 2. Mobile Return Button Sync (shows automatically in Order Review view)
   function syncHeaderBackButton() {
@@ -191,19 +229,50 @@
   }
 
   // 3. Location-Based Delivery Selector & Live City/Country Label
-  function computeLocationLabel() {
+  function computeLocationMeta() {
     const zone = (deliveryZoneSelect && deliveryZoneSelect.value) || 'local';
     const country = (custCountry && custCountry.value) || 'Nigeria';
     const cityRaw = (custCity && custCity.value.trim()) || '';
     const city = cityRaw ? cityRaw.split(/[,/]/)[0].trim() : '';
 
     if (zone === 'local') {
-      if (/^(lagos|ibadan|abuja)\b/i.test(city)) return `${city} Express (1–3 days)`;
-      if (city) return `Nigeria Express · ${city}`;
-      return 'Local Express (Nigeria)';
+      if (/^(lagos|ibadan|abuja)\b/i.test(city)) {
+        return {
+          label: `${city} Express (1–3 days)`,
+          hint: `Express courier dispatch to ${city}, Nigeria (1–3 business days).`
+        };
+      }
+      if (city) {
+        return {
+          label: `Nigeria Express · ${city}`,
+          hint: `Nationwide courier dispatch to ${city}, Nigeria (2–5 business days).`
+        };
+      }
+      return {
+        label: 'Local Express (Nigeria)',
+        hint: 'Local Express rate for Nigeria (1–3 business days in Lagos/Ibadan/Abuja).'
+      };
     }
-    if (zone === 'africa') return `${country} (DHL Africa)`;
-    return `${country} (WhatsApp Quote)`;
+
+    if (zone === 'africa') {
+      return {
+        label: `${country} (DHL Africa)`,
+        hint: `Tracked DHL Express air delivery to ${country} (3–6 business days).`
+      };
+    }
+
+    return {
+      label: `${country} (WhatsApp Quote)`,
+      hint: `DHL Worldwide delivery to ${country} — final shipping quoted via WhatsApp Concierge.`
+    };
+  }
+
+  function extractZoneRateForReview() {
+    if (!deliveryZoneSelect) return '';
+    const selectedOpt = deliveryZoneSelect.options[deliveryZoneSelect.selectedIndex];
+    if (!selectedOpt) return '';
+    const parts = selectedOpt.textContent.split('—');
+    return parts.length > 1 ? parts[parts.length - 1].trim() : '';
   }
 
   function syncBagLocationUI() {
@@ -215,8 +284,27 @@
         bagCountrySelect.value = custCountry.value;
       }
     }
+
+    const meta = computeLocationMeta();
+    const rateTxt = extractZoneRateForReview();
     if (summaryDeliveryLabel) {
-      summaryDeliveryLabel.textContent = `Delivery · ${computeLocationLabel()}`;
+      summaryDeliveryLabel.textContent = `Delivery · ${meta.label}`;
+    }
+    if (locationHintEl) {
+      locationHintEl.textContent = rateTxt ? `${meta.hint} Base rate: ${rateTxt}.` : meta.hint;
+    }
+
+    // Also keep Order Review totals line synced with city/country label
+    const reviewTotals = document.getElementById('reviewTotalsBlock');
+    if (reviewTotals) {
+      const lines = reviewTotals.querySelectorAll('.summary-line');
+      if (lines.length >= 2) {
+        // Delivery line is the line right before .summary-total
+        const deliveryLine = reviewTotals.querySelector('.summary-total')?.previousElementSibling;
+        if (deliveryLine && deliveryLine.firstElementChild) {
+          deliveryLine.firstElementChild.textContent = meta.label;
+        }
+      }
     }
   }
 
@@ -228,8 +316,12 @@
     });
     custCountry.addEventListener('change', syncBagLocationUI);
   }
-  if (deliveryZoneSelect) deliveryZoneSelect.addEventListener('change', syncBagLocationUI);
-  if (custCity) custCity.addEventListener('input', syncBagLocationUI);
+  if (deliveryZoneSelect) {
+    deliveryZoneSelect.addEventListener('change', syncBagLocationUI);
+  }
+  if (custCity) {
+    custCity.addEventListener('input', syncBagLocationUI);
+  }
 
   if (bagBackdrop && typeof MutationObserver !== 'undefined') {
     new MutationObserver(syncBagLocationUI).observe(bagBackdrop, {
@@ -240,6 +332,19 @@
   if (custCountry && typeof MutationObserver !== 'undefined') {
     new MutationObserver(syncBagLocationUI).observe(custCountry, { childList: true });
   }
-  setTimeout(syncBagLocationUI, 150);
-  setTimeout(syncBagLocationUI, 600);
+  const reviewTotalsBlock = document.getElementById('reviewTotalsBlock');
+  if (reviewTotalsBlock && typeof MutationObserver !== 'undefined') {
+    let updatingTotals = false;
+    new MutationObserver(() => {
+      if (updatingTotals) return;
+      updatingTotals = true;
+      syncBagLocationUI();
+      updatingTotals = false;
+    }).observe(reviewTotalsBlock, { childList: true });
+  }
+
+  syncBagLocationUI();
+  document.addEventListener('DOMContentLoaded', syncBagLocationUI);
+  setTimeout(syncBagLocationUI, 200);
+  setTimeout(syncBagLocationUI, 800);
 })();

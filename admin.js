@@ -1573,7 +1573,6 @@ async function fetchStoreSettings() {
     if (!Array.isArray(rows) || !rows.length) return;
     const s = rows[0];
     currentStoreSettings = s;
-    if (s.delivery_local_usd != null) feeLocalUsd.value = s.delivery_local_usd;
        if (s.delivery_local_ngn != null) feeLocalNgn.value = s.delivery_local_ngn;
     if (s.delivery_africa_ngn != null) feeAfricaNgn.value = s.delivery_africa_ngn;
     if (s.delivery_intl_ngn != null) feeIntlNgn.value = s.delivery_intl_ngn;

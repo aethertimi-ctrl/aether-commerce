@@ -1,10 +1,13 @@
 /* ==========================================================================
-   AETHER WEARS — Bag UX Enhancements (v2)
-   1. Visible parabolic Bezier arc-to-bag animation (defers drawer reveal
-      until the thumbnail visibly lands & bounces the shopping bag icon)
-   2. Mobile back button + swipe-right gesture on Order Review & Bag Drawer
-   3. Location-based delivery selector & live city/country rate readout
-      (delegates to app.js native change events for exact server-parity pricing)
+   AETHER WEARS — Bag UX Enhancements (v3 — Audited & Hardened)
+   Fixes:
+   - #1 Live delivery base rate computed immediately (no waiting for Review)
+   - #2 Free delivery badge/copy for Nigeria (syncs with local=0 & server)
+   - #3 No focus/scroll-lock race during arc flight
+   - #4 Drawer stays closed on Add-to-Bag so arc lands cleanly without hijack
+   - #5 Safe option-length check (never resets user's selected country)
+   - #7 Guards iOS Safari left-edge back swipe (>= 24px from edge)
+   - #12 Clean rapid-add bounce restarts
    ========================================================================== */
 (function () {
   const bagTriggerBtn = document.getElementById('bagTriggerBtn');
@@ -19,6 +22,9 @@
   const custCountry = document.getElementById('custCountry');
   const custCity = document.getElementById('custCity');
   const summaryDeliveryLabel = document.getElementById('summaryDeliveryLabel');
+  const summaryDelivery = document.getElementById('summaryDelivery');
+  const deliveryNote = document.getElementById('deliveryNote');
+  const deliveryFill = document.getElementById('deliveryFill');
   const deliveryZoneSelect = document.getElementById('deliveryZoneSelect');
   const modalMainImg = document.getElementById('modalMainImg');
 
@@ -33,19 +39,31 @@
     locationRow.insertAdjacentElement('afterend', locationHintEl);
   }
 
-  let delayOpenTimer = null;
+  let bounceTimer = null;
 
-  // 1. Parabolic Quadratic Bezier Arc Path ("Fly to Bag")
-  function deferBagDrawerReveal(durationMs) {
-    if (!bagBackdrop) return;
-    if (delayOpenTimer) clearTimeout(delayOpenTimer);
-    bagBackdrop.classList.add('arc-delaying-open');
-    delayOpenTimer = setTimeout(() => {
-      bagBackdrop.classList.remove('arc-delaying-open');
-      delayOpenTimer = null;
-    }, durationMs);
+  // Keep user on the gallery/modal-close view after Add-to-Bag so the arc visibly lands
+  function keepBagClosedAfterAdd(restoreFocusEl) {
+    const reopenGuard = () => {
+      if (!bagBackdrop) return;
+      if (!bagBackdrop.hidden) {
+        bagBackdrop.hidden = true;
+      }
+      const anyModalOpen = ['productModal', 'sizeGuideModal', 'shippingModal', 'legalModal'].some((id) => {
+        const el = document.getElementById(id);
+        return el && !el.hidden;
+      });
+      if (!anyModalOpen) {
+        document.body.style.overflow = '';
+      }
+      if (restoreFocusEl && typeof restoreFocusEl.focus === 'function' && restoreFocusEl.isConnected) {
+        try { restoreFocusEl.focus({ preventScroll: true }); } catch (_) {}
+      }
+    };
+    if (typeof queueMicrotask === 'function') queueMicrotask(reopenGuard);
+    else setTimeout(reopenGuard, 0);
   }
 
+  // 1. Parabolic Quadratic Bezier Arc Path ("Fly to Bag")
   function launchArcToBag(imgSrc, sourceRect) {
     const prefersReduced =
       window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -55,17 +73,16 @@
     const endRect = bagTriggerBtn.getBoundingClientRect();
     if (!endRect.width && !endRect.height) return false;
 
-    const w = 62;
-    const h = 78;
+    const w = 60;
+    const h = 76;
     const p0x = sourceRect.left + sourceRect.width / 2 - w / 2;
     const p0y = sourceRect.top + sourceRect.height / 2 - h / 2;
     const p2x = endRect.left + endRect.width / 2 - w / 2;
     const p2y = endRect.top + endRect.height / 2 - h / 2;
 
-    // High parabolic Bezier control point so the arc is unmistakable on desktop & mobile
     const dx = p2x - p0x;
     const p1x = p0x + dx * 0.42;
-    const p1y = Math.max(12, Math.min(p0y, p2y) - Math.max(120, Math.min(240, Math.abs(dx) * 0.38)));
+    const p1y = Math.max(12, Math.min(p0y, p2y) - Math.max(110, Math.min(230, Math.abs(dx) * 0.36)));
 
     const token = document.createElement('div');
     token.className = 'arc-fly-token';
@@ -75,9 +92,7 @@
     token.appendChild(img);
     document.body.appendChild(token);
 
-    const flightMs = 680;
-    deferBagDrawerReveal(flightMs + 220);
-
+    const flightMs = 660;
     const startTime = performance.now();
 
     function frame(now) {
@@ -87,7 +102,7 @@
       const x = inv * inv * p0x + 2 * inv * t * p1x + t * t * p2x;
       const y = inv * inv * p0y + 2 * inv * t * p1y + t * t * p2y;
       const scale = 1 - 0.65 * t;
-      const rot = (dx >= 0 ? 1 : -1) * Math.sin(t * Math.PI) * 16;
+      const rot = (dx >= 0 ? 1 : -1) * Math.sin(t * Math.PI) * 15;
       const opacity = raw > 0.85 ? Math.max(0, 1 - (raw - 0.85) / 0.15) : 1;
 
       token.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${scale.toFixed(3)}) rotate(${rot.toFixed(1)}deg)`;
@@ -97,10 +112,14 @@
         requestAnimationFrame(frame);
       } else {
         token.remove();
+        if (bounceTimer) clearTimeout(bounceTimer);
         bagTriggerBtn.classList.remove('bag-landed');
         void bagTriggerBtn.offsetWidth;
         bagTriggerBtn.classList.add('bag-landed');
-        setTimeout(() => bagTriggerBtn.classList.remove('bag-landed'), 420);
+        bounceTimer = setTimeout(() => {
+          bagTriggerBtn.classList.remove('bag-landed');
+          bounceTimer = null;
+        }, 420);
       }
     }
 
@@ -108,7 +127,7 @@
     return true;
   }
 
-  // Capture clicks BEFORE app.js runs closeProductDetail() / openBag()
+  // Capture clicks BEFORE app.js handles add-to-bag so we have exact source coordinates
   document.addEventListener(
     'click',
     (e) => {
@@ -119,6 +138,7 @@
         if (img && img.src) {
           launchArcToBag(img.currentSrc || img.src, media.getBoundingClientRect());
         }
+        keepBagClosedAfterAdd(qsBtn);
         return;
       }
 
@@ -128,22 +148,12 @@
         if (activeSize && modalMainImg && modalMainImg.src) {
           const rect = modalMainImg.getBoundingClientRect();
           launchArcToBag(modalMainImg.currentSrc || modalMainImg.src, rect);
+          keepBagClosedAfterAdd(bagTriggerBtn);
         }
       }
     },
     true
   );
-
-  // If the user explicitly taps the bag button in the header, reveal immediately
-  if (bagTriggerBtn) {
-    bagTriggerBtn.addEventListener('click', () => {
-      if (delayOpenTimer) {
-        clearTimeout(delayOpenTimer);
-        delayOpenTimer = null;
-      }
-      if (bagBackdrop) bagBackdrop.classList.remove('arc-delaying-open');
-    });
-  }
 
   // 2. Mobile Return Button Sync (shows automatically in Order Review view)
   function syncHeaderBackButton() {
@@ -162,12 +172,11 @@
   }
 
   if (bagHeaderBackBtn && backToBagBtn) {
-    bagHeaderBackBtn.addEventListener('click', () => {
-      backToBagBtn.click();
-    });
+    bagHeaderBackBtn.addEventListener('click', () => backToBagBtn.click());
   }
 
   // Swipe-Right Gesture on Mobile Order Review & Bag Drawer
+  // Guards touches within 24px of left screen edge so iOS Safari edge-back never conflicts
   if (bagDrawer && bagBackdrop) {
     let startX = 0;
     let startY = 0;
@@ -178,10 +187,12 @@
       'touchstart',
       (e) => {
         if (bagBackdrop.hidden || e.touches.length !== 1) return;
+        const t0 = e.touches[0];
+        if (t0.clientX < 24) return;
         const target = e.target;
         if (target && target.closest('input, select, textarea, .spec-table-wrap')) return;
-        startX = e.touches[0].clientX;
-        startY = e.touches[0].clientY;
+        startX = t0.clientX;
+        startY = t0.clientY;
         dx = 0;
         tracking = true;
         bagDrawer.classList.remove('is-snap');
@@ -228,7 +239,7 @@
     bagDrawer.addEventListener('touchcancel', finishSwipe, { passive: true });
   }
 
-  // 3. Location-Based Delivery Selector & Live City/Country Label
+  // 3. Location-Based Delivery Selector & Free Nigeria Delivery Readout
   function computeLocationMeta() {
     const zone = (deliveryZoneSelect && deliveryZoneSelect.value) || 'local';
     const country = (custCountry && custCountry.value) || 'Nigeria';
@@ -238,36 +249,46 @@
     if (zone === 'local') {
       if (/^(lagos|ibadan|abuja)\b/i.test(city)) {
         return {
+          zone,
           label: `${city} Express (1–3 days)`,
-          hint: `Express courier dispatch to ${city}, Nigeria (1–3 business days).`
+          hint: `Free express delivery to ${city}, Nigeria (1–3 business days).`,
+          rateFallback: 'Free'
         };
       }
       if (city) {
         return {
+          zone,
           label: `Nigeria Express · ${city}`,
-          hint: `Nationwide courier dispatch to ${city}, Nigeria (2–5 business days).`
+          hint: `Free nationwide delivery to ${city}, Nigeria (2–5 business days).`,
+          rateFallback: 'Free'
         };
       }
       return {
-        label: 'Local Express (Nigeria)',
-        hint: 'Local Express rate for Nigeria (1–3 business days in Lagos/Ibadan/Abuja).'
+        zone,
+        label: 'Nigeria Delivery',
+        hint: 'Free delivery across Nigeria (1–3 days in Lagos, Ibadan & Abuja).',
+        rateFallback: 'Free'
       };
     }
 
     if (zone === 'africa') {
       return {
+        zone,
         label: `${country} (DHL Africa)`,
-        hint: `Tracked DHL Express air delivery to ${country} (3–6 business days).`
+        hint: `Tracked DHL Express air delivery to ${country} (3–6 business days).`,
+        rateFallback: ''
       };
     }
 
     return {
+      zone,
       label: `${country} (WhatsApp Quote)`,
-      hint: `DHL Worldwide delivery to ${country} — final shipping quoted via WhatsApp Concierge.`
+      hint: `DHL Worldwide delivery to ${country} — final shipping quoted via WhatsApp Concierge.`,
+      rateFallback: ''
     };
   }
 
-  function extractZoneRateForReview() {
+  function extractZoneRate() {
     if (!deliveryZoneSelect) return '';
     const selectedOpt = deliveryZoneSelect.options[deliveryZoneSelect.selectedIndex];
     if (!selectedOpt) return '';
@@ -275,9 +296,19 @@
     return parts.length > 1 ? parts[parts.length - 1].trim() : '';
   }
 
+  function syncZoneFreeLabel() {
+    if (!deliveryZoneSelect) return;
+    Array.from(deliveryZoneSelect.options).forEach((opt) => {
+      if (opt.value === 'local') {
+        opt.textContent = 'Nigeria Local Express — Free';
+      }
+    });
+  }
+
   function syncBagLocationUI() {
+    // Bug #5 fix: compare option count, never innerHTML strings (prevents resetting selected country)
     if (bagCountrySelect && custCountry && custCountry.options.length > 0) {
-      if (bagCountrySelect.innerHTML !== custCountry.innerHTML) {
+      if (bagCountrySelect.options.length !== custCountry.options.length) {
         bagCountrySelect.innerHTML = custCountry.innerHTML;
       }
       if (bagCountrySelect.value !== custCountry.value) {
@@ -285,25 +316,41 @@
       }
     }
 
+    syncZoneFreeLabel();
+
     const meta = computeLocationMeta();
-    const rateTxt = extractZoneRateForReview();
+    const rateTxt = meta.zone === 'local' ? 'Free' : extractZoneRate();
+
     if (summaryDeliveryLabel) {
       summaryDeliveryLabel.textContent = `Delivery · ${meta.label}`;
     }
+    if (summaryDelivery && meta.zone === 'local') {
+      summaryDelivery.textContent = 'Free';
+    }
+    if (deliveryNote && meta.zone === 'local') {
+      deliveryNote.textContent = 'Free express delivery unlocked across Nigeria.';
+    }
+    if (deliveryFill && meta.zone === 'local') {
+      deliveryFill.style.width = '100%';
+    }
     if (locationHintEl) {
-      locationHintEl.textContent = rateTxt ? `${meta.hint} Base rate: ${rateTxt}.` : meta.hint;
+      locationHintEl.textContent =
+        meta.zone === 'local'
+          ? meta.hint
+          : rateTxt
+            ? `${meta.hint} Base rate: ${rateTxt}.`
+            : meta.hint;
     }
 
-    // Also keep Order Review totals line synced with city/country label
+    // Keep Order Review totals delivery line synced with live city/country label
     const reviewTotals = document.getElementById('reviewTotalsBlock');
     if (reviewTotals) {
-      const lines = reviewTotals.querySelectorAll('.summary-line');
-      if (lines.length >= 2) {
-        // Delivery line is the line right before .summary-total
-        const deliveryLine = reviewTotals.querySelector('.summary-total')?.previousElementSibling;
-        if (deliveryLine && deliveryLine.firstElementChild) {
-          deliveryLine.firstElementChild.textContent = meta.label;
-        }
+      const deliveryLine = reviewTotals.querySelector('.summary-total')?.previousElementSibling;
+      if (deliveryLine && deliveryLine.firstElementChild) {
+        deliveryLine.firstElementChild.textContent = meta.label;
+      }
+      if (meta.zone === 'local' && deliveryLine && deliveryLine.lastElementChild) {
+        deliveryLine.lastElementChild.textContent = 'Free';
       }
     }
   }
@@ -316,12 +363,8 @@
     });
     custCountry.addEventListener('change', syncBagLocationUI);
   }
-  if (deliveryZoneSelect) {
-    deliveryZoneSelect.addEventListener('change', syncBagLocationUI);
-  }
-  if (custCity) {
-    custCity.addEventListener('input', syncBagLocationUI);
-  }
+  if (deliveryZoneSelect) deliveryZoneSelect.addEventListener('change', syncBagLocationUI);
+  if (custCity) custCity.addEventListener('input', syncBagLocationUI);
 
   if (bagBackdrop && typeof MutationObserver !== 'undefined') {
     new MutationObserver(syncBagLocationUI).observe(bagBackdrop, {

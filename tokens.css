@@ -1,87 +1,70 @@
 /* ==========================================================================
-   AETHER WEARS — THE GARMENT ARCHIVE (Design Tokens)
-   Print-Spec Brutalism meets Editorial Restraint.
-   Palette: Paper (#F7F7F5) · Field (#ECECE9) · Ink (#0A0A0A) · Signal (#D9381E)
-   Type: Archivo (Display/UI/Body) · IBM Plex Mono (Index/SKU/Data Only)
-   Zero gradients · Zero glassmorphism · Zero drop shadows · Zero radius
-   Backward-compatible aliases preserved for admin.css (untouched).
+   AETHER WEARS — Shared Design Tokens & Primitives ("Gallery Front, Ledger Back")
+   Loaded by BOTH index.html (The Gallery) and admin.html (The Stockroom Ledger)
+   Typography: Oswald (Display) · Inter (Body/UI) · IBM Plex Mono (Data/Meta)
+   Palette: NOIR (#181817) · BONE (#F4F1EA) · OXIDE (#873F39) · VERDIGRIS (#2F4A44)
    ========================================================================== */
 
 :root {
-  /* Core High-Contrast Monochrome */
-  --paper: #f7f7f5;            /* Crisp neutral studio paper */
-  --field: #ecece9;            /* Whisper-quiet photo plinth */
-  --ink: #0a0a0a;              /* Print-press carbon black */
-  --ink-2: #525252;            /* Secondary text (>= 7.4:1 on --paper) */
-  --ink-3: #8a8a85;            /* Disabled / tertiary metadata */
-  --rule: #d1d1cd;             /* Structural 1px horizontal/vertical seam */
-  --rule-strong: rgba(10, 10, 10, 0.28);
-  --rule-dark: rgba(247, 247, 245, 0.18);
+  /* Core Surfaces & Ink */
+  --noir: #181817;
+  --graphite: #222220;
+  --bone: #f4f1ea;
+  --bone-warm: #eae5da;
+  --surface: #faf8f4;
   --white: #ffffff;
 
-  /* Surgical Utility Signals (< 3% of viewport) */
-  --signal: #d9381e;           /* International vermilion: drops, errors, live dot */
-  --signal-bg: #faeae7;
-  --verified: #165b33;         /* Paid receipts, applied promo, in-stock */
-  --verified-bg: #e7f2eb;
-  --warn-ink: #6e5214;
-  --warn-bg: #f4efe0;
+  /* Structural & Secondary */
+  --concrete: #d8d3c8;
+  --stone: #a49d90;
+  --pewter: #5a564f;          /* >= 6.4:1 on --bone, >= 7.1:1 on --surface */
+  --text-muted: var(--pewter);
+  --border: var(--concrete);
+  --border-strong: rgba(24, 24, 23, 0.34);
+  --border-light: rgba(244, 241, 234, 0.18);
 
-  /* Backward-compatible aliases (keeps admin.css intact) */
-  --noir: var(--ink);
-  --graphite: #161616;
-  --bone: var(--paper);
-  --bone-warm: var(--field);
-  --surface: var(--paper);
-  --concrete: var(--rule);
-  --stone: var(--ink-3);
-  --pewter: var(--ink-2);
-  --text-muted: var(--ink-2);
-  --border: var(--rule);
-  --border-strong: var(--rule-strong);
-  --border-light: var(--rule-dark);
-  --oxide: var(--signal);
-  --oxide-tint: var(--signal-bg);
-  --verdigris: var(--verified);
-  --verdigris-tint: var(--verified-bg);
-  --amber-ink: var(--warn-ink);
-  --amber-tint: var(--warn-bg);
+  /* Signal Hues (restrained, < 8% of viewport) */
+  --oxide: #873f39;           /* Brand accent: >= 6.4:1 with white text */
+  --oxide-tint: #f6ebe9;
+  --verdigris: #2f4a44;       /* In-stock / paid / active: >= 9.0:1 with white text */
+  --verdigris-tint: #e9f0ee;
+  --amber-ink: #6e5214;
+  --amber-tint: #f5efe0;
 
-  /* 2-Voice Neo-Grotesque + Index Mono System */
-  --font-display: 'Archivo', -apple-system, BlinkMacSystemFont, sans-serif;
+  /* 3-Voice Type System */
+  --font-display: 'Oswald', 'Inter', sans-serif;
   --font-hero: var(--font-display);
-  --font-ui: 'Archivo', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
 
-  /* Mechanical Sharp Geometry & Timing */
+  /* Sharp Architectural Shape & Motion */
   --radius: 0px;
   --radius-xs: 0px;
-  --radius-chip: 0px;
+  --radius-chip: 2px;
   --radius-frame: 0px;
-  --ease: cubic-bezier(0.16, 1, 0.3, 1);
-  --t-fast: 150ms;
-  --t-media: 240ms;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --t-fast: 160ms;
+  --t-media: 300ms;
   --t-drawer: 320ms;
-  --container: 1480px;
+  --container: 1440px;
 }
 
-/* Reset */
+/* Base Reset */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 html { font-size: 16px; }
 body {
   font-family: var(--font-ui);
-  background: var(--paper);
-  color: var(--ink);
+  background: var(--bone);
+  color: var(--noir);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
 }
 img { display: block; max-width: 100%; }
 a { color: inherit; text-decoration: none; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { background: none; border: none; cursor: pointer; }
 [hidden] { display: none !important; }
-:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--oxide); outline-offset: 2px; }
 
 .sr-only {
   position: absolute;
@@ -100,93 +83,90 @@ button { background: none; border: none; cursor: pointer; }
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
-.mono-tag { font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-2); }
-.mono-tag-light { font-size: 0.6875rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--paper); }
+.mono-tag { font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--pewter); }
+.mono-tag-light { font-size: 0.66rem; letter-spacing: 0.16em; text-transform: uppercase; color: var(--bone); }
 .eyebrow {
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: 0.65rem;
   font-weight: 500;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.16em;
   text-transform: uppercase;
-  color: var(--ink-2);
+  color: var(--oxide);
 }
-.muted { color: var(--ink-2); font-size: 0.9rem; }
-.muted-xs { color: var(--ink-2); font-size: 0.78rem; }
+.muted { color: var(--pewter); font-size: 0.9rem; }
+.muted-xs { color: var(--pewter); font-size: 0.78rem; }
 
-/* Flat Sharp Buttons */
+/* Shared Buttons (0px corners, weighted inversion) */
 .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 14px 24px;
-  min-height: 46px;
-  border-radius: 0;
-  font-family: var(--font-mono);
+  padding: 12px 22px;
+  min-height: 44px;
+  border-radius: var(--radius);
+  font-family: var(--font-ui);
   font-size: 0.72rem;
   font-weight: 500;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.13em;
   text-transform: uppercase;
   border: 1px solid transparent;
   transition: background var(--t-fast) var(--ease), color var(--t-fast) var(--ease), border-color var(--t-fast) var(--ease);
 }
-.btn-sm { padding: 8px 14px; min-height: 38px; font-size: 0.6875rem; }
+.btn-sm { padding: 8px 14px; min-height: 36px; font-size: 0.67rem; }
 .btn-full { width: 100%; }
-.btn-noir { background: var(--ink); color: var(--paper); border-color: var(--ink); }
-.btn-noir:hover:not(:disabled) { background: var(--signal); border-color: var(--signal); color: var(--white); }
-.btn-outline, .btn-outline-noir { background: transparent; color: var(--ink); border-color: var(--ink); }
-.btn-outline:hover:not(:disabled), .btn-outline-noir:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
-.btn:disabled { opacity: 0.38; cursor: not-allowed; }
+.btn-noir { background: var(--noir); color: var(--bone); border-color: var(--noir); }
+.btn-noir:hover:not(:disabled) { background: var(--oxide); border-color: var(--oxide); color: var(--white); }
+.btn-outline, .btn-outline-noir { background: transparent; color: var(--noir); border-color: var(--noir); }
+.btn-outline:hover:not(:disabled), .btn-outline-noir:hover:not(:disabled) { background: var(--noir); color: var(--bone); }
+.btn:disabled { opacity: 0.42; cursor: not-allowed; }
 
 .link-btn {
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
-  letter-spacing: 0.06em;
+  font-size: 0.68rem;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
   text-decoration: underline;
-  text-underline-offset: 4px;
-  color: var(--ink);
-  transition: color var(--t-fast) var(--ease);
+  text-underline-offset: 3px;
+  color: var(--noir);
 }
-.link-btn:hover { color: var(--signal); }
-.link-danger { color: var(--signal); }
+.link-btn:hover { color: var(--oxide); }
+.link-danger { color: var(--oxide); }
 
-/* Flat Index Chips */
+/* Shared Status Chips (max 2px radius) */
 .chip {
   display: inline-flex;
   align-items: center;
-  padding: 3px 7px;
-  border-radius: 0;
+  padding: 3px 8px;
+  border-radius: var(--radius-chip);
   font-family: var(--font-mono);
-  font-size: 0.6875rem;
+  font-size: 0.62rem;
   font-weight: 500;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  border: 1px solid var(--rule);
-  background: var(--paper);
-  color: var(--ink);
+  border: 1px solid var(--concrete);
+  background: var(--surface);
+  color: var(--noir);
   white-space: nowrap;
 }
-.chip-ok { background: var(--verified-bg); color: var(--verified); border-color: var(--verified); }
-.chip-warn { background: var(--warn-bg); color: var(--warn-ink); border-color: #b48a2c; }
-.chip-alert { background: var(--signal-bg); color: var(--signal); border-color: var(--signal); }
-.chip-muted { background: var(--field); color: var(--ink-2); border-color: var(--ink-3); }
-.chip-noir { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+.chip-ok { background: var(--verdigris-tint); color: var(--verdigris); border-color: var(--verdigris); }
+.chip-warn { background: var(--amber-tint); color: var(--amber-ink); border-color: #b48a2c; }
+.chip-alert { background: var(--oxide-tint); color: var(--oxide); border-color: var(--oxide); }
+.chip-muted { background: var(--bone-warm); color: var(--pewter); border-color: var(--stone); }
+.chip-noir { background: var(--noir); color: var(--bone); border-color: var(--noir); }
 
-/* Mechanical Toast */
+/* Shared Toast */
 .toast {
   position: fixed;
   bottom: 24px;
   left: 50%;
   transform: translateX(-50%);
   z-index: 500;
-  background: var(--ink);
-  color: var(--paper);
-  padding: 13px 22px;
-  font-family: var(--font-mono);
-  font-size: 0.74rem;
-  letter-spacing: 0.04em;
-  border-left: 3px solid var(--signal);
+  background: var(--noir);
+  color: var(--bone);
+  padding: 12px 22px;
+  font-size: 0.82rem;
+  border-left: 3px solid var(--oxide);
   max-width: min(92vw, 480px);
 }
 

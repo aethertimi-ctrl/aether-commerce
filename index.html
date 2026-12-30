@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AETHER WEARS — Garment Archive</title>
-  <meta name="description" content="AETHER WEARS — Contemporary outerwear, heavyweight essentials, and sculpted footwear. Lagos to worldwide." />
+  <title>AETHER WEARS — Archive</title>
+  <meta name="description" content="AETHER WEARS — Contemporary outerwear, heavyweight essentials, and sculpted sneakers." />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
-  <meta name="theme-color" content="#0a0a0a" />
+  <meta name="theme-color" content="#181817" />
   <link rel="canonical" href="https://aethertimi-ctrl.github.io/aether-commerce/" />
 
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="AETHER WEARS" />
-  <meta property="og:title" content="AETHER WEARS — Garment Archive" />
+  <meta property="og:title" content="AETHER WEARS — Archive" />
   <meta property="og:description" content="Contemporary outerwear, heavyweight essentials, and sculpted sneakers." />
   <meta property="og:url" content="https://aethertimi-ctrl.github.io/aether-commerce/" />
   <meta property="og:image" content="https://aethertimi-ctrl.github.io/aether-commerce/public/brand/aether-hero-campaign.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="AETHER WEARS — Garment Archive" />
+  <meta name="twitter:title" content="AETHER WEARS — Archive" />
   <meta name="twitter:description" content="Contemporary outerwear, heavyweight essentials, and sculpted sneakers." />
   <meta name="twitter:image" content="https://aethertimi-ctrl.github.io/aether-commerce/public/brand/aether-hero-campaign.jpg" />
 
@@ -25,7 +25,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@300;400;500;600&family=Oswald:wght@500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./tokens.css" />
   <link rel="stylesheet" href="./styles.css" />
 
@@ -51,26 +51,27 @@
 <body>
   <a href="#mainContent" class="skip-link">Skip to main content</a>
 
-  <!-- 01. Flat 3-Zone Index Header (Zero Blur / Glass) -->
+  <!-- Minimal Header -->
   <header class="site-header" id="siteHeader">
-    <div class="header-inner">
+    <div class="container header-inner">
       <div class="header-left">
-        <button class="menu-text-btn mobile-menu-btn" id="mobileMenuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mobileDrawer" type="button">
-          MENU
+        <button class="icon-btn mobile-menu-btn" id="mobileMenuBtn" aria-label="Open menu" aria-expanded="false" aria-controls="mobileDrawer" type="button">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+            <line x1="2" y1="7" x2="22" y2="7"></line>
+            <line x1="2" y1="12" x2="22" y2="12"></line>
+            <line x1="2" y1="17" x2="16" y2="17"></line>
+          </svg>
         </button>
         <a href="#mainContent" class="brand-home" aria-label="AETHER WEARS Home">
-          <img src="./public/brand/aether-wears-logo-light-web.png" alt="AETHER WEARS" class="brand-wordmark logo-light" width="182" height="16" />
-          <img src="./public/brand/aether-wears-logo-dark-web.png" alt="AETHER WEARS" class="brand-wordmark logo-dark" width="182" height="16" />
+          <img src="./public/brand/aether-wears-logo-light-web.png" alt="AETHER WEARS" class="brand-wordmark logo-light" width="170" height="15" />
+          <img src="./public/brand/aether-wears-logo-dark-web.png" alt="AETHER WEARS" class="brand-wordmark logo-dark" width="170" height="15" />
+          <img src="./public/brand/aw-monogram-light-web.png" alt="AETHER WEARS AW Monogram" class="brand-monogram logo-light" width="36" height="20" />
+          <img src="./public/brand/aw-monogram-dark-web.png" alt="AETHER WEARS AW Monogram" class="brand-monogram logo-dark" width="36" height="20" />
         </a>
       </div>
 
-      <a href="#mainContent" class="header-center-mark" aria-label="AETHER WEARS">
-        <img src="./public/brand/aw-monogram-light-web.png" alt="AW" class="brand-monogram logo-light" width="38" height="21" />
-        <img src="./public/brand/aw-monogram-dark-web.png" alt="AW" class="brand-monogram logo-dark" width="38" height="21" />
-      </a>
-
       <nav class="desktop-nav" aria-label="Primary Navigation">
-        <a href="#shop" data-nav-action="all">Index</a>
+        <a href="#shop" data-nav-action="all">Archive</a>
         <a href="#shop" data-nav-action="sneakers">Sneakers</a>
         <a href="#shop" data-nav-action="outerwear">Outerwear</a>
         <a href="#shop" data-nav-action="essentials">Essentials</a>
@@ -79,8 +80,12 @@
 
       <div class="header-right">
         <button class="bag-btn" id="bagTriggerBtn" aria-label="Open shopping bag" aria-controls="bagBackdrop" type="button">
-          <span>BAG</span>
-          <span class="bag-bracket">[<span id="bagCount">0</span>]</span>
+          <svg class="bag-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true">
+            <path d="M5 7h14l1 14H4L5 7z"></path>
+            <path d="M9 7V5a3 3 0 0 1 6 0v2"></path>
+          </svg>
+          <span class="bag-text-desktop">BAG</span>
+          <span class="bag-badge" id="bagCount">0</span>
         </button>
       </div>
     </div>
@@ -90,104 +95,58 @@
   <div class="mobile-drawer-backdrop" id="mobileDrawer" hidden>
     <aside class="mobile-drawer" role="dialog" aria-modal="true" aria-label="Navigation Menu">
       <div class="mobile-drawer-head">
-        <span class="mono-tag">INDEX — AW</span>
+        <img src="./public/brand/aw-monogram-dark-web.png" alt="AETHER WEARS" class="drawer-monogram" />
         <button class="icon-btn" id="mobileDrawerClose" aria-label="Close navigation" type="button">&times;</button>
       </div>
       <nav class="mobile-drawer-nav" aria-label="Mobile Menu">
-        <a href="#shop" data-mobile-action="all"><span class="nav-idx">01</span>Full Archive</a>
-        <a href="#shop" data-mobile-action="sneakers"><span class="nav-idx">02</span>Sneakers</a>
-        <a href="#shop" data-mobile-action="outerwear"><span class="nav-idx">03</span>Outerwear</a>
-        <a href="#shop" data-mobile-action="essentials"><span class="nav-idx">04</span>Essentials</a>
-        <a href="#shop" data-mobile-action="limited"><span class="nav-idx">05</span>Limited Lots</a>
-        <a href="#footer" data-mobile-close><span class="nav-idx">06</span>Concierge</a>
+        <a href="#shop" data-mobile-action="all">Full Archive</a>
+        <a href="#shop" data-mobile-action="sneakers">Sneakers</a>
+        <a href="#shop" data-mobile-action="outerwear">Outerwear</a>
+        <a href="#shop" data-mobile-action="essentials">Essentials</a>
+        <a href="#shop" data-mobile-action="limited">Limited Drops</a>
+        <a href="#footer" data-mobile-close>Private List &amp; Concierge</a>
       </nav>
       <div class="mobile-drawer-foot">
-        <span class="mono-tag">LAGOS &middot; PAN-AFRICA &middot; WORLDWIDE</span>
+        <span class="mono-tag">AETHER WEARS</span>
       </div>
     </aside>
   </div>
 
   <main id="mainContent">
-    <!-- 02. Full-Bleed Campaign Statement -->
+    <!-- Full-Bleed Dark Studio Hero -->
     <section class="hero-stage" aria-label="AETHER WEARS Campaign">
       <div class="hero-frame">
         <div class="hero-bg">
           <img src="./public/brand/aether-hero-campaign.jpg" alt="AETHER WEARS Editorial Campaign" width="1344" height="756" fetchpriority="high" decoding="async" />
-          <div class="hero-scrim" aria-hidden="true"></div>
+          <div class="hero-vignette" aria-hidden="true"></div>
         </div>
 
-        <div class="hero-content">
-          <div class="hero-index-line">
-            <span class="signal-dot" aria-hidden="true"></span>
-            <span class="hero-eyebrow">LOT 04 / ARCHIVE EDITION</span>
+        <div class="hero-overlay-content">
+          <div class="hero-kicker-row">
+            <img src="./public/brand/aw-monogram-light-web.png" alt="AW" class="hero-monogram" />
+            <span class="hero-eyebrow">CONTEMPORARY STREETWEAR &amp; FOOTWEAR</span>
           </div>
-          <h1>AETHER<br />WEARS.</h1>
-          <div class="hero-bottom-row">
-            <p class="hero-lead">520 GSM heavyweight essentials, technical outerwear, and sculpted footwear. Cut in restrained runs.</p>
-            <a href="#shop" class="hero-cta" data-nav-action="all">
-              <span>Shop Index</span>
-              <span aria-hidden="true">&rarr;</span>
-            </a>
-          </div>
+          <h1>WEAR YOUR<br />IDENTITY.</h1>
+          <p class="hero-lead">Architectural outerwear, heavyweight essentials, and sculpted footwear.</p>
+          <a href="#shop" class="hero-cta-primary" data-nav-action="all">
+            <span>Shop Archive</span>
+            <span class="cta-arrow" aria-hidden="true">&rarr;</span>
+          </a>
         </div>
       </div>
     </section>
 
-    <!-- 03. 1px Spec & Logistics Strip -->
-    <div class="spec-strip" aria-label="Dispatch and production details">
-      <div class="spec-strip-inner">
-        <div class="spec-cell">
-          <span class="spec-key">01</span>
-          <span class="spec-val">LAGOS / IBADAN / ABUJA &mdash; 1&ndash;3 DAYS</span>
-        </div>
-        <div class="spec-cell">
-          <span class="spec-key">02</span>
-          <span class="spec-val">PAN-AFRICAN DHL EXPRESS &mdash; 3&ndash;6 DAYS</span>
-        </div>
-        <div class="spec-cell">
-          <span class="spec-key">03</span>
-          <span class="spec-val">WORLDWIDE VIA CONCIERGE DESK</span>
-        </div>
-        <div class="spec-cell">
-          <span class="spec-key">04</span>
-          <span class="spec-val">520 GSM &middot; CALFSKIN &middot; NYLON TWILL</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- 04. Campaign Diptych (Asymmetric 2-Photo Editorial Break) -->
-    <section class="diptych-section" aria-label="Season Study">
-      <div class="diptych-grid">
-        <figure class="diptych-item diptych-lead">
-          <a href="#shop" class="diptych-media" data-nav-action="outerwear">
-            <img src="./public/brand/studio/lookbook-01.jpg" alt="AETHER WEARS Lookbook 01 — Outerwear Study" loading="lazy" decoding="async" />
-          </a>
-          <figcaption class="diptych-cap">
-            <span class="mono-tag">FIG. 01 &mdash; OUTERWEAR STUDY</span>
-            <a href="#shop" class="diptych-link" data-nav-action="outerwear">Explore &rarr;</a>
-          </figcaption>
-        </figure>
-
-        <figure class="diptych-item diptych-sub">
-          <a href="#shop" class="diptych-media" data-nav-action="sneakers">
-            <img src="./public/brand/studio/aw01-obsidian.jpg" alt="AW-01 Obsidian Low-Top Sneaker" loading="lazy" decoding="async" />
-          </a>
-          <figcaption class="diptych-cap">
-            <span class="mono-tag">FIG. 02 &mdash; AW-01 SCULPTED FOOTWEAR</span>
-            <a href="#shop" class="diptych-link" data-nav-action="sneakers">Explore &rarr;</a>
-          </figcaption>
-        </figure>
-      </div>
-    </section>
-
-    <!-- 05. Archive Index (1px Flush Filter Bar + 3-Col Borderless Grid) -->
+    <!-- Streamlined Archive & Single-Line Editorial Filter Bar -->
     <section class="catalogue-section" id="shop" aria-labelledby="catalogueHeading">
-      <div class="catalogue-wrap">
+      <div class="container">
         <div class="archive-head">
-          <h2 id="catalogueHeading">Archive Index</h2>
-          <span class="result-count" id="resultCount" aria-live="polite">14 pieces</span>
+          <div class="archive-title-row">
+            <h2 id="catalogueHeading">Archive</h2>
+            <span class="result-count" id="resultCount" aria-live="polite">14 pieces</span>
+          </div>
         </div>
 
+        <!-- Single-Line Minimalist Toolbar (Desktop, Tablet & Mobile) -->
         <div class="archive-toolbar">
           <div class="dept-tabs" id="deptTabs" role="tablist" aria-label="Filter by collection">
             <button type="button" class="dept-tab active" data-tab="all" role="tab" aria-selected="true" aria-controls="productGrid" tabindex="0">All</button>
@@ -199,7 +158,11 @@
 
           <div class="toolbar-actions">
             <button type="button" class="toolbar-btn" id="searchToggleBtn" aria-expanded="false" aria-controls="searchRow" aria-label="Toggle search">
-              <span>Search</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <line x1="16.65" y1="16.65" x2="21" y2="21"></line>
+              </svg>
+              <span class="toolbar-btn-text">Search</span>
             </button>
 
             <button type="button" class="toolbar-btn" id="filterToggleBtn" aria-expanded="false" aria-controls="filterDrawer">
@@ -217,14 +180,14 @@
           </div>
         </div>
 
-        <!-- Expandable Flush Search Row -->
+        <!-- Quiet Expandable Search Row -->
         <div class="expandable-row" id="searchRow" hidden>
           <label for="searchInput" class="sr-only">Search archive</label>
           <input type="search" id="searchInput" placeholder="Search silhouette, SKU, material..." />
           <button type="button" class="clear-filters-btn" id="searchClearBtn">Clear</button>
         </div>
 
-        <!-- Expandable Flush Filter Tray -->
+        <!-- Quiet Expandable Filter Tray (Style & Size) -->
         <div class="filter-tray" id="filterDrawer" hidden>
           <div class="filter-tray-grid">
             <div class="filter-group">
@@ -247,7 +210,7 @@
           </div>
         </div>
 
-        <!-- 3-Column Desktop / 2-Column Mobile Borderless Product Grid -->
+        <!-- Product Grid -->
         <div class="product-grid" id="productGrid"></div>
 
         <div class="empty-catalogue" id="emptyCatalogue" hidden>
@@ -256,47 +219,30 @@
         </div>
       </div>
     </section>
-
-    <!-- 06. Full-Bleed Dark Ink Statement Band + AETHER10 -->
-    <section class="statement-band" aria-label="Private Drop Access and First Order Code">
-      <div class="statement-inner">
-        <div class="statement-left">
-          <span class="mono-tag-light">ATELIER STANDARD &mdash; LAGOS TO WORLDWIDE</span>
-          <h2>Proportion, weight,<br />zero excess.</h2>
-        </div>
-        <div class="statement-right">
-          <div class="code-callout">
-            <span class="mono-tag-light">FIRST ORDER PRIVILEGE</span>
-            <p class="code-value">AETHER10</p>
-            <p class="code-desc">10% off your initial archive piece at Paystack checkout.</p>
-          </div>
-        </div>
-      </div>
-    </section>
   </main>
 
-  <!-- 07. Monumental Footer -->
+  <!-- Monumental Flagship Footer -->
   <footer class="site-footer" id="footer">
-    <div class="footer-wrap">
+    <div class="container">
       <div class="footer-top">
         <div class="footer-brand">
-          <span class="footer-kicker">PRIVATE DROP LIST</span>
-          <p class="footer-manifesto">Direct dispatch notifications for numbered lots and restocks.</p>
+          <img src="./public/brand/aether-wears-logo-light-web.png" alt="AETHER WEARS" class="footer-wordmark" />
+          <p class="footer-manifesto">Private drop access &amp; archive notifications.</p>
           <form class="footer-newsletter" id="newsletterForm" novalidate>
             <label for="newsletterEmail" class="sr-only">Email address</label>
-            <input type="email" id="newsletterEmail" placeholder="EMAIL ADDRESS" autocomplete="email" required />
-            <button type="submit" aria-label="Join private drop list">JOIN &rarr;</button>
+            <input type="email" id="newsletterEmail" placeholder="Email for private drops" autocomplete="email" required />
+            <button type="submit" aria-label="Join private drop list">Join &rarr;</button>
           </form>
           <p class="newsletter-status" id="newsletterStatus" aria-live="polite"></p>
         </div>
 
         <div class="footer-col">
-          <h3>Index</h3>
+          <h3>Archive</h3>
           <a href="#shop" data-nav-action="all">All Pieces</a>
           <a href="#shop" data-nav-action="sneakers">Sneakers</a>
           <a href="#shop" data-nav-action="outerwear">Outerwear</a>
           <a href="#shop" data-nav-action="essentials">Essentials</a>
-          <a href="#shop" data-nav-action="limited">Limited Lots</a>
+          <a href="#shop" data-nav-action="limited">Limited Drops</a>
         </div>
 
         <div class="footer-col">
@@ -307,15 +253,16 @@
           <button type="button" class="footer-link-btn" data-open-shipping-policy>Shipping &amp; Exchanges</button>
           <button type="button" class="footer-link-btn" data-open-legal-policy>Privacy &amp; Terms</button>
         </div>
-      </div>
 
-      <div class="footer-monument" aria-hidden="true">
-        <span>AETHER WEARS</span>
+        <div class="footer-col footer-monogram-col" aria-hidden="true">
+          <img src="./public/brand/aw-monogram-light-web.png" alt="" class="footer-hero-monogram" />
+        </div>
       </div>
 
       <div class="footer-bottom">
-        <span>&copy; 2026 AETHER WEARS &middot; NIGERIA</span>
+        <span>&copy; 2026 AETHER WEARS</span>
         <div class="footer-bottom-right">
+          <span class="mono-meta">FIRST ORDER CODE: AETHER10</span>
           <label for="currencySelect" class="sr-only">Display currency</label>
           <select id="currencySelect" class="footer-currency-select" aria-label="Display currency">
             <option value="NGN" selected>NGN &#8358;</option>
@@ -327,7 +274,7 @@
     </div>
   </footer>
 
-  <!-- Product Quick-View Modal (Flat Paper + 1px Ink Seam) -->
+  <!-- Compact Product Quick-View Modal (No Quantity Clutter) -->
   <div class="modal-backdrop" id="productModal" hidden role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal-shell">
       <button type="button" class="modal-close" id="modalCloseBtn" aria-label="Close product details">&times;</button>
@@ -384,7 +331,7 @@
     </div>
   </div>
 
-  <!-- Slide-Out Shopping Bag Drawer (High-Contrast Flat Seam) -->
+  <!-- Streamlined Slide-Out Shopping Bag & Order Review -->
   <div class="bag-backdrop" id="bagBackdrop" hidden>
     <aside class="bag-drawer" role="dialog" aria-modal="true" aria-label="AETHER WEARS Shopping Bag">
       <div class="bag-header">
@@ -408,7 +355,7 @@
 
         <div class="bag-footer">
           <div class="promo-disclosure">
-            <button type="button" class="promo-toggle-btn" id="promoToggleBtn" aria-expanded="false" aria-controls="promoForm">+ Promo code</button>
+            <button type="button" class="promo-toggle-btn" id="promoToggleBtn" aria-expanded="false" aria-controls="promoForm">+ Add promo code</button>
             <form class="promo-form" id="promoForm" hidden novalidate>
               <label for="promoInput" class="sr-only">Promo code</label>
               <input type="text" id="promoInput" placeholder="Enter code (AETHER10)" autocomplete="off" />
@@ -438,13 +385,13 @@
 
       <div class="bag-view" id="bagReviewView" hidden>
         <div class="review-body">
-          <!-- Thermal Garment Dispatch Slip Receipt -->
+          <!-- Post-Payment Digital Order Receipt Card (Shown After Verified Paystack Payment) -->
           <div class="receipt-card" id="orderReceiptCard" hidden>
             <div class="receipt-top">
               <div class="receipt-brand">
                 <img src="./public/brand/aw-monogram-dark-web.png" alt="AW" class="receipt-monogram" />
                 <div>
-                  <span class="chip chip-ok">Order Confirmed</span>
+                  <span class="chip chip-ok">ORDER CONFIRMED</span>
                   <h3 class="receipt-heading">AETHER WEARS</h3>
                 </div>
               </div>
@@ -452,18 +399,18 @@
             </div>
 
             <div class="receipt-ref-block">
-              <span class="detail-label">Order Reference</span>
-              <strong class="receipt-ref mono-val" id="receiptRefText">&mdash;</strong>
+              <span class="detail-label">ORDER REFERENCE</span>
+              <strong class="receipt-ref mono-val" id="receiptRefText">—</strong>
             </div>
 
             <div class="receipt-section" id="receiptItemsSection">
-              <span class="detail-label">Items Paid</span>
+              <span class="detail-label">ITEMS PAID</span>
               <div class="receipt-items" id="receiptItemsList"></div>
             </div>
 
             <div class="receipt-section" id="receiptDeliverySection">
-              <span class="detail-label">Delivery Destination</span>
-              <p class="receipt-addr" id="receiptAddressText">&mdash;</p>
+              <span class="detail-label">DELIVERY DESTINATION</span>
+              <p class="receipt-addr" id="receiptAddressText">—</p>
             </div>
 
             <div class="receipt-total-row">
@@ -478,10 +425,10 @@
             </div>
           </div>
 
-          <!-- Checkout Form -->
+          <!-- Pre-Payment Checkout Form & Order Summary -->
           <div class="review-checkout-flow" id="reviewCheckoutFlow">
             <div class="review-head-meta">
-              <span class="eyebrow">Order Review</span>
+              <span class="eyebrow">ORDER REVIEW</span>
               <span class="mono-tag" id="reviewOrderRef">Pending</span>
             </div>
             <p class="review-intro">Select your delivery region and enter your shipping details to complete your order.</p>
@@ -529,7 +476,7 @@
             <div class="payment-status-banner" id="paymentStatusBanner" role="status" aria-live="polite" hidden></div>
 
             <div class="server-confirm-box" id="serverConfirmBox" hidden>
-              <p class="eyebrow">Confirm Order</p>
+              <p class="eyebrow">CONFIRM ORDER</p>
               <p id="serverConfirmText"></p>
               <div class="server-confirm-actions">
                 <button type="button" class="btn btn-noir btn-full" id="confirmOpenPaystackBtn">Continue to Paystack</button>
@@ -562,7 +509,7 @@
     <div class="spec-modal-shell">
       <div class="spec-modal-head">
         <div>
-          <span class="eyebrow">Garment &amp; Footwear Specification</span>
+          <span class="eyebrow">GARMENT &amp; FOOTWEAR SPECIFICATION</span>
           <h2 id="sizeGuideTitle">Size &amp; Fit Guide</h2>
         </div>
         <button type="button" class="icon-btn spec-close-btn" id="sizeGuideCloseBtn" aria-label="Close size guide">&times;</button>
@@ -633,7 +580,7 @@
     <div class="spec-modal-shell">
       <div class="spec-modal-head">
         <div>
-          <span class="eyebrow">Dispatch &amp; Client Care</span>
+          <span class="eyebrow">DISPATCH &amp; CLIENT CARE</span>
           <h2 id="shippingModalTitle">Shipping &amp; Exchanges</h2>
         </div>
         <button type="button" class="icon-btn spec-close-btn" id="shippingModalCloseBtn" aria-label="Close shipping and exchanges">&times;</button>
@@ -664,7 +611,7 @@
     <div class="spec-modal-shell">
       <div class="spec-modal-head">
         <div>
-          <span class="eyebrow">Legal &amp; Data Protection</span>
+          <span class="eyebrow">LEGAL &amp; DATA PROTECTION</span>
           <h2 id="legalModalTitle">Privacy Policy &amp; Terms of Sale</h2>
         </div>
         <button type="button" class="icon-btn spec-close-btn" id="legalModalCloseBtn" aria-label="Close privacy policy and terms">&times;</button>

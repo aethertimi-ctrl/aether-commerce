@@ -84,8 +84,7 @@ function formatNgn(amount) {
 }
 
 function getEffectiveRateNgn() {
-  const r = Number(currentStoreSettings?.rate_ngn ?? rateNgn?.value ?? 1600);
-  return Number.isFinite(r) && r > 0 ? r : 1600;
+  return 1600;
 }
 
 function getEffectivePriceNgn(product) {
@@ -213,12 +212,10 @@ const refreshBtn = document.getElementById('refreshBtn');
 const newProductScrollBtn = document.getElementById('newProductScrollBtn');
 
 const settingsForm = document.getElementById('settingsForm');
-const feeLocalUsd = document.getElementById('feeLocalUsd');
-const feeAfricaUsd = document.getElementById('feeAfricaUsd');
-const feeIntlUsd = document.getElementById('feeIntlUsd');
-const freeThresholdUsd = document.getElementById('freeThresholdUsd');
-const rateNgn = document.getElementById('rateNgn');
-const rateGbp = document.getElementById('rateGbp');
+const feeLocalNgn = document.getElementById('feeLocalNgn');
+const feeAfricaNgn = document.getElementById('feeAfricaNgn');
+const feeIntlNgn = document.getElementById('feeIntlNgn');
+const freeThresholdNgn = document.getElementById('freeThresholdNgn');
 const adminWhatsappNumber = document.getElementById('adminWhatsappNumber');
 const saveSettingsBtn = document.getElementById('saveSettingsBtn');
 const settingsMsg = document.getElementById('settingsMsg');
@@ -349,14 +346,10 @@ function updatePricingSanityWarning() {
   if (zeroSizeActive.length > 0) {
     warnings.push(`${zeroSizeActive.length} in-stock product(s) have 0 selectable sizes`);
   }
-  if (currentStoreSettings) {
-    const rNgn = Number(currentStoreSettings.rate_ngn);
-    const localFee = Number(currentStoreSettings.delivery_local_usd);
-    if (Number.isFinite(rNgn) && rNgn <= 1050) {
-      warnings.push(`test exchange rate (${rNgn} NGN/USD)`);
-    }
-    if (Number.isFinite(localFee) && localFee > 0 && localFee < 1) {
-      warnings.push(`test local delivery fee ($${localFee})`);
+    if (currentStoreSettings) {
+    const localFeeNgn = Number(currentStoreSettings.delivery_local_ngn);
+    if (Number.isFinite(localFeeNgn) && localFeeNgn > 0 && localFeeNgn < 500) {
+      warnings.push(`suspiciously low local delivery fee (₦${localFeeNgn})`);
     }
   }
 
@@ -1581,11 +1574,10 @@ async function fetchStoreSettings() {
     const s = rows[0];
     currentStoreSettings = s;
     if (s.delivery_local_usd != null) feeLocalUsd.value = s.delivery_local_usd;
-    if (s.delivery_africa_usd != null) feeAfricaUsd.value = s.delivery_africa_usd;
-    if (s.delivery_intl_usd != null) feeIntlUsd.value = s.delivery_intl_usd;
-    if (s.free_delivery_threshold_usd != null) freeThresholdUsd.value = s.free_delivery_threshold_usd;
-    if (s.rate_ngn != null) rateNgn.value = s.rate_ngn;
-    if (s.rate_gbp != null) rateGbp.value = s.rate_gbp;
+       if (s.delivery_local_ngn != null) feeLocalNgn.value = s.delivery_local_ngn;
+    if (s.delivery_africa_ngn != null) feeAfricaNgn.value = s.delivery_africa_ngn;
+    if (s.delivery_intl_ngn != null) feeIntlNgn.value = s.delivery_intl_ngn;
+    if (s.free_delivery_threshold_ngn != null) freeThresholdNgn.value = s.free_delivery_threshold_ngn;
     if (s.whatsapp_number) adminWhatsappNumber.value = s.whatsapp_number;
     renderInventory();
     updatePricingSanityWarning();
@@ -1602,15 +1594,12 @@ settingsForm.addEventListener('submit', async (e) => {
 
   const payload = {
     id: 'default',
-    delivery_local_usd: Number(feeLocalUsd.value),
-    delivery_africa_usd: Number(feeAfricaUsd.value),
-    delivery_intl_usd: Number(feeIntlUsd.value),
-    free_delivery_threshold_usd: Number(freeThresholdUsd.value),
-    rate_ngn: Number(rateNgn.value),
-    rate_gbp: Number(rateGbp.value),
+    delivery_local_ngn: Math.max(0, Math.round(Number(feeLocalNgn.value) || 0)),
+    delivery_africa_ngn: Math.max(0, Math.round(Number(feeAfricaNgn.value) || 0)),
+    delivery_intl_ngn: Math.max(0, Math.round(Number(feeIntlNgn.value) || 0)),
+    free_delivery_threshold_ngn: Math.max(0, Math.round(Number(freeThresholdNgn.value) || 0)),
     whatsapp_number: adminWhatsappNumber.value.replace(/[^0-9]/g, '')
   };
-
   try {
     const res = await authFetch(`${CFG.url}/rest/v1/store_settings?on_conflict=id`, {
       method: 'POST',

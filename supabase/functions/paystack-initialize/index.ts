@@ -120,6 +120,13 @@ function expectedZoneForCountry(countryRaw: string): 'local' | 'africa' | 'inter
   return 'international';
 }
 
+// Guard against a NGN amount accidentally saved into a *_usd column (prevents 1,600× explosion)
+function safeFeeToNgn(rawFee: number, rateNgn: number, sanityUsdMax: number): number {
+  if (!Number.isFinite(rawFee) || rawFee <= 0) return 0;
+  if (rawFee > sanityUsdMax) return Math.round(rawFee);
+  return Math.round(rawFee * rateNgn);
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return jsonResponse({ error: 'Method not allowed' }, 405);
@@ -345,8 +352,11 @@ Deno.serve(async (req) => {
 
     // Free delivery strictly for orders above ₦300,000
     const isFreeDelivery = discountedSubtotalNgn > FREE_DELIVERY_THRESHOLD_NGN;
-    const zoneFeeUsd = expectedZone === 'local' ? feeLocalUsd : feeAfricaUsd;
-    const deliveryNgn = isFreeDelivery ? 0 : Math.round(zoneFeeUsd * rateNgn);
+    const deliveryNgn = isFreeDelivery
+      ? 0
+      : expectedZone === 'local'
+        ? safeFeeToNgn(feeLocalUsd, rateNgn, 100)
+        : safeFeeToNgn(feeAfricaUsd, rateNgn, 300);
 
     const totalNgn = discountedSubtotalNgn + deliveryNgn;
     if (totalNgn <= 0) {
@@ -436,3 +446,4 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: err instanceof Error ? err.message : 'Unexpected server error.' }, 500);
   }
 });
+```

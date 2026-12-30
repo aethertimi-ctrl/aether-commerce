@@ -227,35 +227,26 @@
               <span class="mono-tag">NAIRA ONLY &middot; FREE DELIVERY ABOVE &#8358;300,000</span>
             </div>
             <form id="settingsForm" class="stack-form">
-              <div class="three-col">
-                <div class="field">
-                  <label for="feeLocalUsd">Local Express Fee (&#8358; NGN)</label>
-                  <input type="number" id="feeLocalUsd" step="any" min="0" value="6" required />
-                </div>
-                <div class="field">
-                  <label for="feeAfricaUsd">Pan-African DHL Fee (&#8358; NGN)</label>
-                  <input type="number" id="feeAfricaUsd" step="any" min="0" value="18" required />
-                </div>
-                <div class="field">
-                  <label for="feeIntlUsd">International DHL Fee (&#8358; NGN)</label>
-                  <input type="number" id="feeIntlUsd" step="any" min="0" value="35" required />
-                </div>
-              </div>
-              <div class="three-col">
-                <div class="field">
-                  <label for="freeThresholdUsd">Free Delivery Over (&#8358; NGN)</label>
-                  <input type="number" id="freeThresholdUsd" step="any" min="0" value="187.5" required />
-                </div>
-                <div class="field" hidden>
-                  <label for="rateNgn">Internal Conversion Rate (NGN per USD)</label>
-                  <input type="number" id="rateNgn" step="1" min="1" value="1600" required />
-                </div>
-                <div class="field" hidden>
-                  <label for="rateGbp">Internal GBP Rate</label>
-                  <input type="number" id="rateGbp" step="0.01" min="0.1" value="0.79" required />
-                </div>
-              </div>
-              <div class="two-col settings-submit-row">
+             <div class="three-col">
+  <div class="field">
+    <label for="feeLocalNgn">Local Express Fee (&#8358; NGN)</label>
+    <input type="number" id="feeLocalNgn" step="100" min="0" value="6000" required />
+  </div>
+  <div class="field">
+    <label for="feeAfricaNgn">Pan-African DHL Fee (&#8358; NGN)</label>
+    <input type="number" id="feeAfricaNgn" step="100" min="0" value="28000" required />
+  </div>
+  <div class="field">
+    <label for="feeIntlNgn">International DHL Fee (&#8358; NGN)</label>
+    <input type="number" id="feeIntlNgn" step="100" min="0" value="55000" required />
+  </div>
+</div>
+<div class="three-col">
+  <div class="field">
+    <label for="freeThresholdNgn">Free Delivery Over (&#8358; NGN)</label>
+    <input type="number" id="freeThresholdNgn" step="1000" min="0" value="300000" required />
+  </div>
+</div>
                 <div class="field">
                   <label for="adminWhatsappNumber">WhatsApp Business Number (digits w/ country code)</label>
                   <input type="text" id="adminWhatsappNumber" placeholder="2348139342375" value="2348139342375" required />
@@ -518,6 +509,5 @@
   <script src="./sample-products.js" defer></script>
   <script src="./csv-import.js" defer></script>
   <script src="./admin.js" defer></script>
-  <script src="./admin-ngn.js" defer></script>
 </body>
 </html>

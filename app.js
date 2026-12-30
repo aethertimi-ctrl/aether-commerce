@@ -13,11 +13,11 @@ const STORE_CONFIG = {
   supportEmail: 'aethertimi@gmail.com',
   whatsappNumber: '2348139342375',
   whatsappDisplay: '08139342375',
-  freeDeliveryThreshold: 250, // 0 = disabled
+   freeDeliveryThreshold: 300000, // 0 = disabled
   deliveryFees: {
-    local: 6,
-    africa: 18,
-    international: 35
+    local: 6000,
+    africa: 28000,
+    international: 55000
   },
   deliveryLabels: {
     local: 'Local Express (Nigeria)',
@@ -1090,11 +1090,11 @@ function calculateNgnTotals() {
   const discountNgn = promoObj ? Math.round(subtotalNgn * promoObj.rate) : 0;
   const discountedSubtotalNgn = Math.max(0, subtotalNgn - discountNgn);
 
-  const thresholdUsd = Number(STORE_CONFIG.freeDeliveryThreshold) || 0;
-  const freeThresholdNgn = thresholdUsd > 0 ? Math.round(thresholdUsd * rateNgn) : 0;
-  const freeDelivery = subtotalNgn === 0 || (freeThresholdNgn > 0 && discountedSubtotalNgn >= freeThresholdNgn);
-  const zoneFeeUsd = Number(STORE_CONFIG.deliveryFees[state.deliveryZone] ?? STORE_CONFIG.deliveryFees.local) || 0;
-  const deliveryNgn = subtotalNgn === 0 || freeDelivery ? 0 : Math.round(zoneFeeUsd * rateNgn);
+   const freeThresholdNgn = Math.max(0, Math.round(Number(STORE_CONFIG.freeDeliveryThreshold) || 0));
+  const freeDelivery = subtotalNgn === 0 || (freeThresholdNgn > 0 && discountedSubtotalNgn > freeThresholdNgn);
+  const deliveryNgn = subtotalNgn === 0 || freeDelivery
+    ? 0
+    : Math.max(0, Math.round(Number(STORE_CONFIG.deliveryFees[state.deliveryZone] ?? STORE_CONFIG.deliveryFees.local) || 0));
   const totalNgn = discountedSubtotalNgn + deliveryNgn;
 
   return {
@@ -1253,11 +1253,9 @@ function showBagView(mode) {
 
 function syncDeliveryZoneOptionLabels() {
   if (!deliveryZoneSelect) return;
-  const rateNgn = Number(STORE_CONFIG.currencies.NGN.rate) || 1600;
   Array.from(deliveryZoneSelect.options).forEach((opt) => {
     const key = opt.value;
-    const feeUsd = Number(STORE_CONFIG.deliveryFees[key] ?? 0);
-    const feeNgn = Math.round(feeUsd * rateNgn);
+    const feeNgn = Math.max(0, Math.round(Number(STORE_CONFIG.deliveryFees[key] ?? 0)));
     opt.textContent = `${STORE_CONFIG.deliveryLabels[key]} — ${fmtNgn(feeNgn)}`;
   });
 }
@@ -2241,12 +2239,10 @@ async function syncStoreSettingsFromSupabase() {
         }
       }
     }
-    if (s.delivery_local_usd != null) STORE_CONFIG.deliveryFees.local = Number(s.delivery_local_usd);
-    if (s.delivery_africa_usd != null) STORE_CONFIG.deliveryFees.africa = Number(s.delivery_africa_usd);
-    if (s.delivery_intl_usd != null) STORE_CONFIG.deliveryFees.international = Number(s.delivery_intl_usd);
-    if (s.free_delivery_threshold_usd != null) STORE_CONFIG.freeDeliveryThreshold = Number(s.free_delivery_threshold_usd);
-    if (s.rate_ngn != null) STORE_CONFIG.currencies.NGN.rate = Number(s.rate_ngn);
-    if (s.rate_gbp != null) STORE_CONFIG.currencies.GBP.rate = Number(s.rate_gbp);
+       if (s.delivery_local_ngn != null) STORE_CONFIG.deliveryFees.local = Number(s.delivery_local_ngn);
+    if (s.delivery_africa_ngn != null) STORE_CONFIG.deliveryFees.africa = Number(s.delivery_africa_ngn);
+    if (s.delivery_intl_ngn != null) STORE_CONFIG.deliveryFees.international = Number(s.delivery_intl_ngn);
+    if (s.free_delivery_threshold_ngn != null) STORE_CONFIG.freeDeliveryThreshold = Number(s.free_delivery_threshold_ngn);
     renderCatalogue();
     renderCart();
     if (!bagReviewView.hidden) renderOrderReview();

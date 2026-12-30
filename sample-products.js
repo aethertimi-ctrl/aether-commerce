@@ -1,5 +1,5 @@
 /* ==========================================================================
-   AETHER WEARS — Sample Starter Catalogue (Admin Use Only)
+   AETHER WEARS — Sample Starter Catalogue (Admin Use Only — Strictly NGN)
    Never displayed to storefront visitors when live Supabase products are empty or offline.
    ========================================================================== */
 
@@ -8,11 +8,11 @@ window.AETHER_SAMPLE_PRODUCTS = [
     id: 'aw-low-01',
     sku: 'AW—001',
     name: 'AW-01 Obsidian Low-Top',
-    category: 'sneakers',
+    category: 'footwear',
     sub_category: 'Low-top',
     edits: ['new', 'sneakers', 'limited', 'bestsellers'],
     lookbook: true,
-    price: 320,
+    price_ngn: 512000,
     badge: 'LOT 04',
     badge_type: 'oxide',
     availability: 'in-stock',
@@ -32,7 +32,7 @@ window.AETHER_SAMPLE_PRODUCTS = [
     sub_category: 'Hoodies',
     edits: ['new', 'essentials', 'bestsellers'],
     lookbook: true,
-    price: 185,
+    price_ngn: 296000,
     badge: '520 GSM',
     badge_type: 'noir',
     availability: 'in-stock',
@@ -48,11 +48,11 @@ window.AETHER_SAMPLE_PRODUCTS = [
     id: 'aw-runner-03',
     sku: 'AW—003',
     name: 'Aether Bone Runner',
-    category: 'sneakers',
+    category: 'footwear',
     sub_category: 'Running',
     edits: ['new', 'sneakers', 'limited'],
     lookbook: true,
-    price: 295,
+    price_ngn: 472000,
     badge: 'LIMITED',
     badge_type: 'oxide',
     availability: 'limited',
@@ -72,7 +72,7 @@ window.AETHER_SAMPLE_PRODUCTS = [
     sub_category: 'Jackets',
     edits: ['new', 'outerwear', 'limited'],
     lookbook: false,
-    price: 360,
+    price_ngn: 576000,
     badge: 'NEW',
     badge_type: 'oxide',
     availability: 'in-stock',

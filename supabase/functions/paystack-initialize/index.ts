@@ -1,8 +1,7 @@
-// Supabase Edge Function: paystack-initialize
-// Authoritative server-side pricing, inventory validation, country/zone validation,
+// Supabase Edge Function: paystack-initialize (STRICTLY NAIRA / NGN)
+// Authoritative server-side NGN pricing, inventory validation, country/zone validation,
 // callback_url origin allowlisting, spoof-resistant rate limiting, and Paystack NGN initialization.
-// Required Secrets: PAYSTACK_SECRET_KEY (sk_test_... or sk_live_...), SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY
-// Optional Secret: ALLOWED_STOREFRONT_ORIGINS (comma-separated origins, e.g. "https://aetherwears.com")
+// Zero USD/GBP math or conversion.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -13,7 +12,9 @@ const corsHeaders = {
 };
 
 const DEFAULT_STOREFRONT_URL = 'https://aethertimi-ctrl.github.io/aether-commerce/';
-const FREE_DELIVERY_THRESHOLD_NGN = 300000;
+const DEFAULT_FREE_DELIVERY_THRESHOLD_NGN = 300000;
+const DEFAULT_LOCAL_FEE_NGN = 6000;
+const DEFAULT_AFRICA_FEE_NGN = 28000;
 
 const AFRICAN_COUNTRIES_EXCL_NIGERIA = new Set([
   'algeria', 'angola', 'benin', 'botswana', 'burkina faso', 'burundi',
@@ -33,7 +34,7 @@ const PROMO_CODES: Record<string, number> = {
 };
 
 const RATE_LIMIT_MAX_ATTEMPTS = 5;
-const RATE_LIMIT_WINDOW_SECONDS = 600; // 10 minutes
+const RATE_LIMIT_WINDOW_SECONDS = 600;
 const MAX_QTY_PER_LINE = 50;
 const MAX_QTY_LIMITED_DROP = 5;
 
@@ -118,13 +119,6 @@ function expectedZoneForCountry(countryRaw: string): 'local' | 'africa' | 'inter
   if (norm === 'nigeria') return 'local';
   if (AFRICAN_COUNTRIES_EXCL_NIGERIA.has(norm)) return 'africa';
   return 'international';
-}
-
-// Guard against a NGN amount accidentally saved into a *_usd column (prevents 1,600× explosion)
-function safeFeeToNgn(rawFee: number, rateNgn: number, sanityUsdMax: number): number {
-  if (!Number.isFinite(rawFee) || rawFee <= 0) return 0;
-  if (rawFee > sanityUsdMax) return Math.round(rawFee);
-  return Math.round(rawFee * rateNgn);
 }
 
 Deno.serve(async (req) => {
@@ -239,13 +233,9 @@ Deno.serve(async (req) => {
 
     const productMap = new Map((prodRes.data || []).map((p) => [p.id, p]));
     const s = settingsRes.data || {};
-    const rateNgn = Number(s.rate_ngn ?? 1600);
-    const feeLocalUsd = Number(s.delivery_local_usd ?? 6);
-    const feeAfricaUsd = Number(s.delivery_africa_usd ?? 18);
-
-    if (!Number.isFinite(rateNgn) || rateNgn <= 0) {
-      return jsonResponse({ error: 'Invalid server exchange rate configuration.' }, 500);
-    }
+    const feeLocalNgn = Math.max(0, Math.round(Number(s.delivery_local_ngn ?? DEFAULT_LOCAL_FEE_NGN)));
+    const feeAfricaNgn = Math.max(0, Math.round(Number(s.delivery_africa_ngn ?? DEFAULT_AFRICA_FEE_NGN)));
+    const freeThresholdNgn = Math.max(0, Math.round(Number(s.free_delivery_threshold_ngn ?? DEFAULT_FREE_DELIVERY_THRESHOLD_NGN)));
 
     let subtotalNgn = 0;
     const verifiedItems: Array<Record<string, unknown>> = [];
@@ -280,16 +270,9 @@ Deno.serve(async (req) => {
         return jsonResponse({ error: `Colour "${reqItem.color}" is unavailable for "${dbProd.name}".` }, 400);
       }
 
-      const directPriceNgn = dbProd.price_ngn != null ? Number(dbProd.price_ngn) : NaN;
-      let unitPriceNgn = 0;
-      if (Number.isFinite(directPriceNgn) && directPriceNgn > 0) {
-        unitPriceNgn = Math.round(directPriceNgn);
-      } else {
-        const unitPriceUsd = Number(dbProd.price);
-        if (!Number.isFinite(unitPriceUsd) || unitPriceUsd <= 0) {
-          return jsonResponse({ error: `Invalid server price for "${dbProd.name}".` }, 500);
-        }
-        unitPriceNgn = Math.round(unitPriceUsd * rateNgn);
+      const unitPriceNgn = Math.round(Number(dbProd.price_ngn));
+      if (!Number.isFinite(unitPriceNgn) || unitPriceNgn <= 0) {
+        return jsonResponse({ error: `Product "${dbProd.name}" is missing a valid NGN price (price_ngn).` }, 500);
       }
       const lineTotalNgn = unitPriceNgn * reqItem.qty;
       subtotalNgn += lineTotalNgn;
@@ -350,13 +333,9 @@ Deno.serve(async (req) => {
     const discountNgn = Math.round(subtotalNgn * discountRate);
     const discountedSubtotalNgn = Math.max(0, subtotalNgn - discountNgn);
 
-    // Free delivery strictly for orders above ₦300,000
-    const isFreeDelivery = discountedSubtotalNgn > FREE_DELIVERY_THRESHOLD_NGN;
-    const deliveryNgn = isFreeDelivery
-      ? 0
-      : expectedZone === 'local'
-        ? safeFeeToNgn(feeLocalUsd, rateNgn, 100)
-        : safeFeeToNgn(feeAfricaUsd, rateNgn, 300);
+    // Strictly NGN: free delivery when order total exceeds freeThresholdNgn (default ₦300,000)
+    const isFreeDelivery = freeThresholdNgn > 0 && discountedSubtotalNgn > freeThresholdNgn;
+    const deliveryNgn = isFreeDelivery ? 0 : expectedZone === 'local' ? feeLocalNgn : feeAfricaNgn;
 
     const totalNgn = discountedSubtotalNgn + deliveryNgn;
     if (totalNgn <= 0) {
@@ -446,4 +425,3 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: err instanceof Error ? err.message : 'Unexpected server error.' }, 500);
   }
 });
-```
